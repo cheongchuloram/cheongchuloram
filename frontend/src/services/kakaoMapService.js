@@ -1,6 +1,6 @@
 let kakaoSdkPromise;
 
-function loadKakaoMaps() {
+export function loadKakaoMaps() {
   if (typeof window === "undefined") {
 	return Promise.reject(new Error("카카오맵은 브라우저에서만 사용할 수 있습니다."));
   }
