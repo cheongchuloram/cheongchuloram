@@ -27,7 +27,7 @@
   align-items: center;
 }
 .modal-title { margin: 0; text-align: center; font-size: 24px; font-weight: 800; color: #3b50c9; }
-.modal-sub { margin: 8px 0 22px; text-align: center; font-size: 12px; font-weight: 700; color: #333; }
+.modal-sub { margin: 8px 0 15px; text-align: center; font-size: 12px; font-weight: 700; color: #333; }
 .search {
   display: flex;
   align-items: center;
@@ -60,10 +60,22 @@
 .btn-confirm {
   width: 100%;
   height: 36px;
-  margin-top: 18px;
+  margin-top: 8px;
   border-radius: 10px;
   background: #4a63e0;
   color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.modal .btn-currentlocation{
+  width: 100%;
+  height: 36px;
+  margin-top: 0px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid #83B6F9;
+  background: #e2eeff;
+  color: #4575dc;
   font-size: 12px;
   font-weight: 700;
 }
