@@ -1,47 +1,46 @@
-import {useEffect, useRef, useState} from "react";
-import { loadKakaoMaps } from "../services/kakaoMapService";
+import { useState } from "react";
+import MapView from "./MapView";
+import RoomCard from "./RoomCard";
+import LocationModal from "./LocationModal";
 import "./MapScreen.css";
 
-export default function MapScreen(){
-    const mapRef=useRef(null);
-    const [error,setError]=useState("");
 
-    useEffect(()=>{
-        let cancelled=false;
+// 내부 글씨는 나중에 기능 추가할때 바꾸기
 
-        async function initMap() {
-            try{
-                const kakao = await loadKakaoMaps();
+const members = [
+  { name: "김민지 (나)", color: "#f4a6a6", address: "OO구 OO로 OO-OO", me: true },
+  { name: "박민수", color: "#f6c9a0", address: "OO구 OO로 OO-OO" },
+  { name: "배준한", color: "#f7e27a", address: "OO구 OO로 OO-OO" },
+  { name: "김길규", color: "#b5e08a", address: "OO구 OO로 OO-OO" },
+  { name: "윤나영", color: "#7fdce3", address: "OO구 OO로 OO-OO" },
+];
 
-                if (cancelled||!mapRef.current) return;
-                const options = {
-                    center: new kakao.maps.LatLng(37.642952, 127.105476),level: 4,
-                };
+export default function MapScreen() {
+  const [isLocationOpen, setIsLocationOpen] = useState(false);
 
-                new kakao.maps.Map(mapRef.current, options);
-            }catch(err){
-                if(!cancelled){
-                    setError(err.message||"지도를 불러오지 못했습니다");
-                    console.error("그건말이지... : (지도불러오기실패)",err);
-                }
-            }
-        }
-        initMap();
+  return (
+    <main className="map-screen">
+      <MapView />
 
-        return ()=>{
-            cancelled=true;
-        };
-    }, []);
+      <div className="top-buttons">
+        <button className="btn-home">홈 화면으로</button>
+        <button className="btn-exit">방 나가기</button>
+      </div>
 
-    return (
-         <main className="map-screen">
-      <div ref={mapRef} className="map-canvas" />
+      <RoomCard
+        title="민지 생일파티 🎂"
+        code="123135"
+        members={members}
+        onChangeLocation={() => setIsLocationOpen(true)}
+        onCalculate={() => {}}
+      />
 
-      {error && (
-        <div className="map-error">
-          지도를 불러오지 못했습니다: {error}
-        </div>
+      {isLocationOpen && (
+        <LocationModal
+          onClose={() => setIsLocationOpen(false)}
+          onConfirm={() => setIsLocationOpen(false)}
+        />
       )}
     </main>
-    )
+  );
 }

@@ -1,25 +1,31 @@
-
 .map-screen {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  position: relative;
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
+  font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
+  color: #111;
 }
+.map-screen * { box-sizing: border-box; }
+.map-screen button { font-family: inherit; cursor: pointer; border: none; }
 
-.map-canvas {
-  width: 100%;
-  height: 100%;
-}
-
-.map-error {
+.top-buttons {
   position: absolute;
-  top: 20px;
-  left: 20px;
-  right: 20px;
-  padding: 16px;
-  border-radius: 12px;
-  background: white;
-  color: #c62828;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
+  top: 24px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
+.top-buttons button {
+  width: 92px;
+  height: 38px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.btn-home { background: #2563eb; }
+.btn-exit { background: #f97316; }

@@ -1,0 +1,98 @@
+.rc-card {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 346px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 40px);
+  padding: 26px 24px 12px;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: #333333;
+}
+.rc-card * { box-sizing: border-box; }
+
+.rc-title {
+  margin: 0;
+  text-align: left;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 26px;
+  color: #333333;
+}
+.rc-code {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  text-align: left;
+  font-size: 12.5px;
+  color: #777777;
+}
+
+.rc-members {
+  flex: 1;
+  min-height: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.rc-member { margin-bottom: 14px; }
+.rc-member-row { display: flex; align-items: center; gap: 10px; }
+.rc-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.rc-name { text-align: left; font-size: 14px; font-weight: 700; color: #333333; }
+.rc-addr { margin-top: 4px; text-align: left; font-size: 13px; font-weight: 500; color: #333333; }
+
+.rc-btn-change {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 15px;
+  background: #83B6F9;
+  color: #1F4FB9;
+  text-align: center;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-btn-calc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 42px;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: #2563eb;
+  color: #fff;
+  text-align: center;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-chevron { display: flex; justify-content: center; margin-top: 8px; }
