@@ -1,0 +1,18 @@
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.map-error {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  z-index: 20;
+  padding: 16px;
+  border-radius: 12px;
+  background: white;
+  color: #c62828;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
+}
