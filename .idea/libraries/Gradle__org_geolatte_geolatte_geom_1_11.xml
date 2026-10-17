@@ -1,0 +1,12 @@
+<component name="libraryTable">
+  <library name="Gradle: org.geolatte:geolatte-geom:1.11" type="java-imported" external-system-id="GRADLE">
+    <properties groupId="org.geolatte" artifactId="geolatte-geom" version="1.11" baseVersion="1.11" />
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/../.gradle/caches/modules-2/files-2.1/org.geolatte/geolatte-geom/1.11/fcd0b4abded49e544b6d86042afc95889718f6c8/geolatte-geom-1.11.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES>
+      <root url="jar://$PROJECT_DIR$/../.gradle/caches/modules-2/files-2.1/org.geolatte/geolatte-geom/1.11/6ddc1addc1237e037b5ea597fd42c1d5c2772224/geolatte-geom-1.11-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>
