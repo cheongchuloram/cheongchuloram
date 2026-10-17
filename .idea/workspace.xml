@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="177eba41-d692-4342-ba3e-93a7ca325f24" name="변경" comment="test-merge(10.17.3)">
+    <list default="true" id="177eba41-d692-4342-ba3e-93a7ca325f24" name="변경" comment="test-merge(10.17.4)">
       <change beforePath="$PROJECT_DIR$/.idea/modules/ccer.test.iml" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
