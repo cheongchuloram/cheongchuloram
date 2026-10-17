@@ -64,7 +64,15 @@ export async function searchPlacesByKeyword(keyword) {
 	const places = new kakao.maps.services.Places();
 	places.keywordSearch(keyword.trim(), (data, status) => {
 	  if (status === kakao.maps.services.Status.OK) {
-		resolve(data);
+		resolve(
+		  data.map((place) => ({
+			id: place.id,
+			placeName: place.place_name,
+			address: place.road_address_name || place.address_name,
+			lat: Number(place.y),
+			lng: Number(place.x),
+		  })),
+		);
 	  } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
 		resolve([]);
 	  } else {
@@ -75,12 +83,12 @@ export async function searchPlacesByKeyword(keyword) {
 }
 
 /**
- * Convert latitude and longitude to a Kakao address result.
+ * Convert latitude and longitude to an address string.
  * @param {number} lat
  * @param {number} lng
- * @returns {Promise<object>}
+ * @returns {Promise<string>}
  */
-export async function reverseGeocode(lat, lng) {
+export async function getAddressFromCoords(lat, lng) {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
 	throw new Error("위도는 -90에서 90 사이의 숫자여야 합니다.");
   }
@@ -93,7 +101,14 @@ export async function reverseGeocode(lat, lng) {
 	const geocoder = new kakao.maps.services.Geocoder();
 	geocoder.coord2Address(lng, lat, (result, status) => {
 	  if (status === kakao.maps.services.Status.OK && result.length > 0) {
-		resolve(result[0]);
+		const address =
+		  result[0].road_address?.address_name ||
+		  result[0].address?.address_name;
+		if (address) {
+		  resolve(address);
+		} else {
+		  reject(new Error("해당 좌표에서 주소 정보를 찾을 수 없습니다."));
+		}
 	  } else {
 		reject(new Error("해당 좌표의 주소를 찾을 수 없습니다."));
 	  }
