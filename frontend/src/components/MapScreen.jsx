@@ -2,6 +2,8 @@ import { useState } from "react";
 import MapView from "./MapView";
 import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
+import useGeolocation from "../hooks/useGeolocation";
+import { getAddressFromCoords } from "../services/kakaoMapService";
 import "./MapScreen.css";
 
 
@@ -16,7 +18,29 @@ const members = [
 ];
 
 export default function MapScreen() {
-  const [isLocationOpen, setIsLocationOpen] = useState(false);
+    const [isLocationOpen, setIsLocationOpen] = useState(false);
+
+    //(2번: 현재 위치) =====
+    const { status, error, clearError, locate } = useGeolocation();
+    const [myPosition, setMyPosition] = useState(null); // { lat, lng, isFallback }
+    const [myAddress, setMyAddress] = useState("");
+
+    const handleCurrentLocation = async () => {
+        const { lat, lng, isFallback } = await locate();
+        setMyPosition({ lat, lng, isFallback });
+
+        try {
+            setMyAddress(await getAddressFromCoords(lat, lng));
+        } catch (e) {
+            setMyAddress("");
+            console.error(e);
+        }
+    };
+
+    const handleCloseLocation = () => {
+        clearError();
+        setIsLocationOpen(false);
+    };
 
   return (
     <main className="map-screen">
@@ -36,10 +60,14 @@ export default function MapScreen() {
       />
 
       {isLocationOpen && (
-        <LocationModal
-          onClose={() => setIsLocationOpen(false)}
-          onConfirm={() => setIsLocationOpen(false)}
-        />
+              <LocationModal
+                  onClose={handleCloseLocation}
+                  onConfirm={handleCloseLocation}
+                  onCurrentLocation={handleCurrentLocation}
+                  isLocating={status === "loading"}
+                  locationError={error}
+                  currentAddress={myAddress}
+              />
       )}
     </main>
   );
