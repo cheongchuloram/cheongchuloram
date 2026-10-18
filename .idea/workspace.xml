@@ -4,11 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="177eba41-d692-4342-ba3e-93a7ca325f24" name="변경" comment="test-merge(10.17.3)">
-      <change beforePath="$PROJECT_DIR$/.idea/modules/ccer.test.iml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+    <list default="true" id="177eba41-d692-4342-ba3e-93a7ca325f24" name="변경" comment="test-merge(10.17.4)">
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/index.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -175,7 +173,9 @@
     <MESSAGE value="변경" />
     <MESSAGE value="test-merge(10.17.1)" />
     <MESSAGE value="test-merge(10.17.2)" />
-    <option name="LAST_COMMIT_MESSAGE" value="test-merge(10.17.2)" />
+    <MESSAGE value="Merge(10.18.1)" />
+    <MESSAGE value="Merge remote-tracking branch 'origin/main'&#10;&#10;# Conflicts:&#10;#&#9;.idea/workspace.xml&#10;#&#9;frontend/src/components/LocationModal.jsx&#10;#&#9;frontend/src/components/MapScreen.jsx" />
+    <option name="LAST_COMMIT_MESSAGE" value="Merge remote-tracking branch 'origin/main'&#10;&#10;# Conflicts:&#10;#&#9;.idea/workspace.xml&#10;#&#9;frontend/src/components/LocationModal.jsx&#10;#&#9;frontend/src/components/MapScreen.jsx" />
   </component>
   <component name="XSLT-Support.FileAssociations.UIState">
     <expand />
