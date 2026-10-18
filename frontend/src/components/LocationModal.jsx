@@ -1,6 +1,7 @@
 import "./LocationModal.css";
 
-export default function LocationModal({ onClose, onConfirm, onCurrentLocation }) {
+export default function LocationModal({ onClose, onConfirm, onCurrentLocation, isLocating = false,
+    locationError = null, currentAddress = "", }) {
   return (
     <div className="overlay">
       <div className="modal">
@@ -12,9 +13,25 @@ export default function LocationModal({ onClose, onConfirm, onCurrentLocation })
         <h2 className="modal-title">위치 설정</h2>
         <p className="modal-sub">내 현재 위치를 설정해주세요</p>
 
-        <button className="btn-currentlocation" onClick={onCurrentLocation}>
-          현재 위치로 설정하기
-        </button>
+              <button
+                  className="btn-currentlocation"
+                  onClick={onCurrentLocation}
+                  disabled={isLocating}
+              >
+                  {isLocating ? "위치 확인 중..." : "현재 위치로 설정하기"}
+              </button>
+
+              {locationError && (
+                  <p className="location-error" role="alert">
+                      {locationError}
+                      <br />
+                      기본 위치(서울시청)로 표시합니다.
+                  </p>
+              )}
+
+              {currentAddress && !locationError && (
+                  <p className="location-address">📍 {currentAddress}</p>
+              )}
 
         <div className="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2" strokeLinecap="round">
