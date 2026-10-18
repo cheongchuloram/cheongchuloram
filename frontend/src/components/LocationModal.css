@@ -43,7 +43,7 @@
   outline: none;
   background: transparent;
   color: #333333;
-  caret-color: 318AFF;
+  caret-color: #318AFF;
   font-size: 12px;
   font-family: inherit;
 }
@@ -70,7 +70,7 @@
 .modal .btn-currentlocation{
   width: 100%;
   height: 36px;
-  margin-top: 0px;
+  margin-top: 0;
   margin-bottom: 10px;
   border-radius: 10px;
   border: 1px solid #83B6F9;
@@ -79,3 +79,7 @@
   font-size: 12px;
   font-weight: 700;
 }
+/*test for Merging
+test for Merging
+Test for Merging
+ */
