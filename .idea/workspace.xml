@@ -4,9 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="Merge - 10.19.1 - 과거 버전으로 리셋 및 동작 확인">
+    <list default="true" id="177eba41-d692-4342-ba3e-93a7ca325f24" name="변경" comment="test-merge(10.17.3)">
+      <change beforePath="$PROJECT_DIR$/.idea/modules/ccer.test.iml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/components/LocationModal.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/LocationModal.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/index.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -31,6 +33,29 @@
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
                 <item name="ccer" type="f1a62948:ProjectNode" />
               </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="ccer" type="f1a62948:ProjectNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="ccer" type="f1a62948:ProjectNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+                <item name="application" type="c8890929:TasksNode$1" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="ccer" type="f1a62948:ProjectNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+                <item name="build" type="c8890929:TasksNode$1" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="ccer" type="f1a62948:ProjectNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+                <item name="build setup" type="c8890929:TasksNode$1" />
+              </path>
             </expand>
             <select />
           </tree_state>
@@ -38,144 +63,92 @@
       </state>
     </system>
   </component>
-  <component name="FileTemplateManagerImpl">
-    <option name="RECENT_TEMPLATES">
-      <list>
-        <option value="Class" />
-      </list>
-    </option>
+  <component name="Git.Merge.Settings">
+    <option name="BRANCH" value="origin/main" />
   </component>
   <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="main" />
+      </map>
+    </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="GitHubPullRequestSearchHistory">{
   &quot;lastFilter&quot;: {
     &quot;state&quot;: &quot;OPEN&quot;,
-    &quot;assignee&quot;: &quot;gjejayjh1&quot;
+    &quot;assignee&quot;: &quot;jiwoong0919&quot;
   }
 }</component>
   <component name="GithubPullRequestsUISettings">{
   &quot;selectedUrlAndAccountId&quot;: {
-    &quot;url&quot;: &quot;https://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@github.com/cheongchuloram/cheongchuloram.git&quot;,
-    &quot;accountId&quot;: &quot;f9e3f647-93d3-42d1-84d6-ea10c24e9bcb&quot;
+    &quot;url&quot;: &quot;https://github.com/cheongchuloram/cheongchuloram.git&quot;,
+    &quot;accountId&quot;: &quot;f3360607-4758-497b-8027-c91d4e9129fb&quot;
   }
 }</component>
-  <component name="McpProjectServerCommands">
-    <commands />
-    <urls />
-  </component>
-  <component name="NextEditCompletionFeaturesState">
-    <decayedCancelled>
-      <entry key="MS100" value="1.1741597403753739" />
-      <entry key="MS500" value="3.1226080868584227" />
-      <entry key="S2" value="6.330225997938255" />
-      <entry key="S5" value="8.385476542387767" />
-      <entry key="S10" value="10.10628914317765" />
-      <entry key="S30" value="12.53293784715404" />
-      <entry key="S60" value="13.774062022807287" />
-      <entry key="M2" value="14.700718962259378" />
-      <entry key="M5" value="15.473238864749737" />
-      <entry key="M10" value="17.317629215777252" />
-      <entry key="M15" value="21.41667262246926" />
-      <entry key="M30" value="36.7232986529499" />
-      <entry key="H1" value="57.13911264399069" />
-      <entry key="H2" value="74.3090271184167" />
-      <entry key="H4" value="85.52974255688284" />
-      <entry key="D1" value="96.57998018007041" />
-      <entry key="W1" value="98.64972894536739" />
-    </decayedCancelled>
-    <decayedSelected>
-      <entry key="MS100" value="3.5968093353353935E-19" />
-      <entry key="MS500" value="2.3546962381666432E-4" />
-      <entry key="S2" value="0.22879531234205075" />
-      <entry key="S5" value="1.0433119306670544" />
-      <entry key="S10" value="1.760733866041907" />
-      <entry key="S30" value="2.50904672368162" />
-      <entry key="S60" value="2.7431893414454436" />
-      <entry key="M2" value="2.8686245161046866" />
-      <entry key="M5" value="2.9486246633168975" />
-      <entry key="M10" value="3.0252559588570698" />
-      <entry key="M15" value="3.148660385341094" />
-      <entry key="M30" value="3.551312280983941" />
-      <entry key="H1" value="4.0458296687239885" />
-      <entry key="H2" value="4.444242215712186" />
-      <entry key="H4" value="4.698906491189249" />
-      <entry key="D1" value="4.946238020582267" />
-      <entry key="W1" value="4.99222699331344" />
-    </decayedSelected>
-    <decayedShown>
-      <entry key="MS100" value="1.1156983429786007" />
-      <entry key="MS500" value="3.040510891952667" />
-      <entry key="S2" value="6.450465512414245" />
-      <entry key="S5" value="9.282794931745068" />
-      <entry key="S10" value="11.744703628754868" />
-      <entry key="S30" value="14.98299490367523" />
-      <entry key="S60" value="16.48478498525182" />
-      <entry key="M2" value="17.552296477507483" />
-      <entry key="M5" value="18.414831505307987" />
-      <entry key="M10" value="20.339181800859365" />
-      <entry key="M15" value="24.562539469666866" />
-      <entry key="M30" value="40.27249957634036" />
-      <entry key="H1" value="61.18335667621412" />
-      <entry key="H2" value="78.75224151512049" />
-      <entry key="H4" value="90.22805630712823" />
-      <entry key="D1" value="101.52610626211144" />
-      <entry key="W1" value="103.64193959271414" />
-    </decayedShown>
-  </component>
-  <component name="ProblemsViewState">
-    <option name="selectedTabId" value="CurrentFile" />
-  </component>
   <component name="ProjectColorInfo">{
-  &quot;associatedIndex&quot;: 2,
+  &quot;associatedIndex&quot;: 4,
   &quot;fromUser&quot;: false
 }</component>
-  <component name="ProjectId" id="3KV2v0w5JJ2Jo66G35teTduuSJo" />
-  <component name="ProjectLevelVcsManager">
-    <ConfirmationsSetting value="2" id="Add" />
-  </component>
+  <component name="ProjectId" id="3KhIXUOTxxhaejGswnVpvuqIRy4" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Gradle.ccer 빌드.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RequestMappingsPanelOrder0": "0",
-    "RequestMappingsPanelOrder1": "1",
-    "RequestMappingsPanelWidth0": "75",
-    "RequestMappingsPanelWidth1": "75",
-    "RunOnceActivity.MCP Project settings loaded": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "Spring Boot.CcerApplication.executor": "Run",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
-    "git-widget-placeholder": "test-merge",
-    "junie.onboarding.icon.badge.shown": "true",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "C:/Cap/JJin/cheongchuloram",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "project.structure.last.edited": "모듈",
-    "project.structure.proportion": "0.0",
-    "project.structure.side.proportion": "0.0",
-    "to.speed.mode.migration.done": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Gradle.ccer [bootBuildImage].executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;3&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/princ/cheongchuloram&quot;,
+    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.language.and.region&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager">
-    <configuration name="CcerApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
-      <module name="ccer.main" />
-      <option name="SPRING_BOOT_MAIN_CLASS" value="com.syu.ccer.CcerApplication" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
+    <configuration name="ccer [bootBuildImage]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+      <ExternalSystemSettings>
+        <option name="executionName" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$/ccer" />
+        <option name="externalSystemIdString" value="GRADLE" />
+        <option name="scriptParameters" />
+        <option name="taskDescriptions">
+          <list />
+        </option>
+        <option name="taskNames">
+          <list>
+            <option value="bootBuildImage" />
+          </list>
+        </option>
+        <option name="vmOptions" />
+      </ExternalSystemSettings>
+      <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+      <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+      <ExternalSystemDebugDisabled>false</ExternalSystemDebugDisabled>
+      <DebugAllEnabled>false</DebugAllEnabled>
+      <RunAsTest>false</RunAsTest>
+      <GradleProfilingDisabled>false</GradleProfilingDisabled>
+      <GradleCoverageDisabled>false</GradleCoverageDisabled>
+      <method v="2" />
     </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Gradle.ccer [bootBuildImage]" />
+        <item itemvalue="Gradle.ccer [bootBuildImage]" />
+        <item itemvalue="Gradle.ccer [bootBuildImage]" />
+        <item itemvalue="Gradle.ccer [bootBuildImage]" />
+        <item itemvalue="Gradle.ccer [bootBuildImage]" />
+      </list>
+    </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -187,11 +160,11 @@
   </component>
   <component name="TaskManager">
     <task active="true" id="Default" summary="디폴트 작업">
-      <changelist id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="" />
-      <created>1791628641665</created>
+      <changelist id="177eba41-d692-4342-ba3e-93a7ca325f24" name="변경" comment="" />
+      <created>1792003414546</created>
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
-      <updated>1791628641665</updated>
+      <updated>1792003414546</updated>
     </task>
     <servers />
   </component>
@@ -199,9 +172,13 @@
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="CORS 설정 및 헬스체크 API 추가" />
-    <MESSAGE value="feat: 지도 마커, 리스트, 상태 통합 관리 및 현위치/미니지도 연동 완료" />
-    <MESSAGE value="Merge - 10.19.1 - 과거 버전으로 리셋 및 동작 확인" />
-    <option name="LAST_COMMIT_MESSAGE" value="Merge - 10.19.1 - 과거 버전으로 리셋 및 동작 확인" />
+    <MESSAGE value="변경" />
+    <MESSAGE value="test-merge(10.17.1)" />
+    <MESSAGE value="test-merge(10.17.2)" />
+    <option name="LAST_COMMIT_MESSAGE" value="test-merge(10.17.2)" />
+  </component>
+  <component name="XSLT-Support.FileAssociations.UIState">
+    <expand />
+    <select />
   </component>
 </project>
