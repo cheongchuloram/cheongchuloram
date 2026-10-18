@@ -4,9 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="Test-Merge (11.06.04)">
+    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="feat: 지도 마커, 리스트, 상태 통합 관리 및 현위치/미니지도 연동 완료">
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -21,9 +21,6 @@
   <component name="ExternalProjectsManager">
     <system id="GRADLE">
       <state>
-        <task path="$PROJECT_DIR$/ccer">
-          <activation />
-        </task>
         <projects_view>
           <tree_state>
             <expand>
@@ -45,15 +42,7 @@
       </list>
     </option>
   </component>
-  <component name="Git.Merge.Settings">
-    <option name="BRANCH" value="origin/feature/odsay-uri-platform" />
-  </component>
   <component name="Git.Settings">
-    <option name="RECENT_BRANCH_BY_REPOSITORY">
-      <map>
-        <entry key="$PROJECT_DIR$" value="main" />
-      </map>
-    </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="GitHubPullRequestSearchHistory">{
@@ -64,8 +53,8 @@
 }</component>
   <component name="GithubPullRequestsUISettings">{
   &quot;selectedUrlAndAccountId&quot;: {
-    &quot;url&quot;: &quot;https://github.com/cheongchuloram/cheongchuloram.git&quot;,
-    &quot;accountId&quot;: &quot;f3360607-4758-497b-8027-c91d4e9129fb&quot;
+    &quot;url&quot;: &quot;https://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@github.com/cheongchuloram/cheongchuloram.git&quot;,
+    &quot;accountId&quot;: &quot;f9e3f647-93d3-42d1-84d6-ea10c24e9bcb&quot;
   }
 }</component>
   <component name="McpProjectServerCommands">
@@ -74,61 +63,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1741597403753739" />
-      <entry key="MS500" value="3.1226080868584227" />
-      <entry key="S2" value="6.330225997938255" />
-      <entry key="S5" value="8.385476542387767" />
-      <entry key="S10" value="10.10628914317765" />
-      <entry key="S30" value="12.53293784715404" />
-      <entry key="S60" value="13.774062022807287" />
-      <entry key="M2" value="14.700718962259378" />
-      <entry key="M5" value="15.473238864749737" />
-      <entry key="M10" value="17.317629215777252" />
-      <entry key="M15" value="21.41667262246926" />
-      <entry key="M30" value="36.7232986529499" />
-      <entry key="H1" value="57.13911264399069" />
-      <entry key="H2" value="74.3090271184167" />
-      <entry key="H4" value="85.52974255688284" />
-      <entry key="D1" value="96.57998018007041" />
-      <entry key="W1" value="98.64972894536739" />
+      <entry key="MS100" value="1.0203334664974004" />
+      <entry key="MS500" value="1.4679895712478799" />
+      <entry key="S2" value="2.450344139457756" />
+      <entry key="S5" value="4.834259380014787" />
+      <entry key="S10" value="8.547846232864561" />
+      <entry key="S30" value="15.08906839676842" />
+      <entry key="S60" value="18.18917861238403" />
+      <entry key="M2" value="20.283830334039383" />
+      <entry key="M5" value="21.867873606545306" />
+      <entry key="M10" value="23.982317186050842" />
+      <entry key="M15" value="28.147629234211664" />
+      <entry key="M30" value="43.504337180098254" />
+      <entry key="H1" value="63.97333397405465" />
+      <entry key="H2" value="81.20245380279272" />
+      <entry key="H4" value="92.46871462971258" />
+      <entry key="D1" value="103.56853797437792" />
+      <entry key="W1" value="105.64806033464163" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="3.5968093353353935E-19" />
-      <entry key="MS500" value="2.3546962381666432E-4" />
-      <entry key="S2" value="0.22879531234205075" />
-      <entry key="S5" value="1.0433119306670544" />
-      <entry key="S10" value="1.760733866041907" />
-      <entry key="S30" value="2.50904672368162" />
-      <entry key="S60" value="2.7431893414454436" />
-      <entry key="M2" value="2.8686245161046866" />
-      <entry key="M5" value="2.9486246633168975" />
-      <entry key="M10" value="3.0252559588570698" />
-      <entry key="M15" value="3.148660385341094" />
-      <entry key="M30" value="3.551312280983941" />
-      <entry key="H1" value="4.0458296687239885" />
-      <entry key="H2" value="4.444242215712186" />
-      <entry key="H4" value="4.698906491189249" />
-      <entry key="D1" value="4.946238020582267" />
-      <entry key="W1" value="4.99222699331344" />
+      <entry key="MS100" value="1.3741713385007717E-20" />
+      <entry key="MS500" value="1.0656342722760174E-4" />
+      <entry key="S2" value="0.10321067073738024" />
+      <entry key="S5" value="0.5442701860469367" />
+      <entry key="S10" value="1.2862476168386026" />
+      <entry key="S30" value="2.661530053688534" />
+      <entry key="S60" value="3.2519696641171714" />
+      <entry key="M2" value="3.6037425688408606" />
+      <entry key="M5" value="3.8376385296148006" />
+      <entry key="M10" value="3.9680821723003263" />
+      <entry key="M15" value="4.109095136209412" />
+      <entry key="M30" value="4.5292671394169215" />
+      <entry key="H1" value="5.03343278159263" />
+      <entry key="H2" value="5.437491482441349" />
+      <entry key="H4" value="5.695354738748543" />
+      <entry key="D1" value="5.945617519440572" />
+      <entry key="W1" value="5.992137592220816" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.1156983429786007" />
-      <entry key="MS500" value="3.040510891952667" />
-      <entry key="S2" value="6.450465512414245" />
-      <entry key="S5" value="9.282794931745068" />
-      <entry key="S10" value="11.744703628754868" />
-      <entry key="S30" value="14.98299490367523" />
-      <entry key="S60" value="16.48478498525182" />
-      <entry key="M2" value="17.552296477507483" />
-      <entry key="M5" value="18.414831505307987" />
-      <entry key="M10" value="20.339181800859365" />
-      <entry key="M15" value="24.562539469666866" />
-      <entry key="M30" value="40.27249957634036" />
-      <entry key="H1" value="61.18335667621412" />
-      <entry key="H2" value="78.75224151512049" />
-      <entry key="H4" value="90.22805630712823" />
-      <entry key="D1" value="101.52610626211144" />
-      <entry key="W1" value="103.64193959271414" />
+      <entry key="MS100" value="0.09573118884405905" />
+      <entry key="MS500" value="1.0473530008042353" />
+      <entry key="S2" value="2.369185104955627" />
+      <entry key="S5" value="5.198693881699417" />
+      <entry key="S10" value="9.669292279455277" />
+      <entry key="S30" value="17.65412940213283" />
+      <entry key="S60" value="21.384300631630854" />
+      <entry key="M2" value="23.856597226905777" />
+      <entry key="M5" value="25.692442062801344" />
+      <entry key="M10" value="27.943597069424122" />
+      <entry key="M15" value="32.25184915095536" />
+      <entry key="M30" value="48.030445465337465" />
+      <entry key="H1" value="69.00465519331067" />
+      <entry key="H2" value="86.63865355204445" />
+      <entry key="H4" value="98.16334432489306" />
+      <entry key="D1" value="109.51402144325284" />
+      <entry key="W1" value="111.64017842031049" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -146,39 +135,36 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Gradle.ccer 빌드.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RequestMappingsPanelOrder0": "0",
-    "RequestMappingsPanelOrder1": "1",
-    "RequestMappingsPanelWidth0": "75",
-    "RequestMappingsPanelWidth1": "75",
-    "RunOnceActivity.MCP Project settings loaded": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
-    "Spring Boot.CcerApplication.executor": "Run",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
-    "git-widget-placeholder": "test-merge",
-    "git.auto.fetch.suggestion.counter": "1",
-    "junie.onboarding.icon.badge.shown": "true",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "C:/Cap/JJin/cheongchuloram",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "project.structure.last.edited": "모듈",
-    "project.structure.proportion": "0.0",
-    "project.structure.side.proportion": "0.0",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "to.speed.mode.migration.done": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Gradle.ccer 빌드.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RequestMappingsPanelOrder0&quot;: &quot;0&quot;,
+    &quot;RequestMappingsPanelOrder1&quot;: &quot;1&quot;,
+    &quot;RequestMappingsPanelWidth0&quot;: &quot;75&quot;,
+    &quot;RequestMappingsPanelWidth1&quot;: &quot;75&quot;,
+    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;Spring Boot.CcerApplication.executor&quot;: &quot;Run&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Cap/JJin/cheongchuloram&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;모듈&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.0&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.0&quot;,
+    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager">
     <configuration name="CcerApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
       <module name="ccer.main" />
@@ -211,8 +197,6 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="CORS 설정 및 헬스체크 API 추가" />
-    <MESSAGE value="Merge-10.19.1" />
-    <MESSAGE value=".dockerignore 추가" />
-    <option name="LAST_COMMIT_MESSAGE" value=".dockerignore 추가" />
+    <option name="LAST_COMMIT_MESSAGE" value="CORS 설정 및 헬스체크 API 추가" />
   </component>
 </project>
