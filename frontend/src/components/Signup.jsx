@@ -202,10 +202,10 @@ export default function Signup() {
                     </button>
 
                     <h1>{step === 1 ? "회원가입" : "위치 설정"}</h1>
-                    <p>
+                    <p className={step === 2 ? "oj-location-subtitle" : ""}>
                         {step === 1
                             ? "프로필을 입력해주세요"
-                            : "내 기본 위치를 설정해주세요"}
+                            : "내 기본 위치를 선택해주세요"}
                     </p>
                 </header>
 
