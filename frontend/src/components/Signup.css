@@ -11,6 +11,10 @@
     font-family: Arial, "Noto Sans KR", sans-serif;
 }
 
+.oj-signup-header .oj-location-subtitle {
+    font-weight: 700;
+}
+
 .oj-signup-page * {
     box-sizing: border-box;
 }
@@ -210,7 +214,7 @@
 .oj-feedback {
     font-size: 11px;
     line-height: 1.6;
-    color: #b45309;
+    color: #e53935;
     margin: 12px 0;
 }
 
