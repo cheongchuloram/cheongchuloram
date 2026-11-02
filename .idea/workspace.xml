@@ -4,8 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="Merge-10.19.1">
+    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment=".dockerignore 추가">
+      <change afterPath="$PROJECT_DIR$/frontend/src/components/Signup.css" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/frontend/src/components/Signup.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -201,6 +204,7 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="CORS 설정 및 헬스체크 API 추가" />
     <MESSAGE value="Merge-10.19.1" />
-    <option name="LAST_COMMIT_MESSAGE" value="Merge-10.19.1" />
+    <MESSAGE value=".dockerignore 추가" />
+    <option name="LAST_COMMIT_MESSAGE" value=".dockerignore 추가" />
   </component>
 </project>

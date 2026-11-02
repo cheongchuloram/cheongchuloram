@@ -22,7 +22,9 @@
 // }
 
 import MapScreen from "./components/MapScreen";
+import Signup from "./components/Signup";
 
 export default function App() {
-  return <MapScreen />;
+  return <MapScreen />; // 기존 지도 화면
+  //return <Signup />;       // 회원가입 화면 테스트
 }
