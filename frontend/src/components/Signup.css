@@ -1,0 +1,351 @@
+
+.oj-signup-page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    background: #f8f9fc;
+    color: #222;
+    padding: 55px 20px 60px;
+    box-sizing: border-box;
+    font-family: Arial, "Noto Sans KR", sans-serif;
+}
+
+.oj-signup-header .oj-location-subtitle {
+    font-weight: 700;
+}
+
+.oj-signup-page * {
+    box-sizing: border-box;
+}
+
+.oj-signup-panel {
+    width: 100%;
+    max-width: 255px;
+}
+
+.oj-signup-header {
+    position: relative;
+    text-align: center;
+    margin-bottom: 32px;
+}
+
+.oj-signup-header h1 {
+    margin: 0;
+    color: #3c56c5;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+.oj-signup-header p {
+    font-size: 11px;
+    margin-top: 10px;
+}
+
+.oj-back {
+    position: absolute;
+    left: 0;
+    top: -2px;
+    border: none;
+    background: none;
+    font-size: 27px;
+    cursor: pointer;
+    color: #222;
+}
+
+.oj-avatar-section {
+    display: flex;
+    justify-content: center;
+    margin: 25px 0 18px;
+}
+
+.oj-avatar-button {
+    position: relative;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.oj-avatar {
+    border-radius: 50%;
+    background: #ddd;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    color: #aaa;
+}
+
+.oj-avatar--large {
+    width: 88px;
+    height: 88px;
+    font-size: 48px;
+}
+
+.oj-avatar--preview {
+    width: 92px;
+    height: 92px;
+    font-size: 48px;
+    flex-shrink: 0;
+}
+
+.oj-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.oj-avatar-edit {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 23px;
+    height: 23px;
+    background: #4964e6;
+    color: #fff;
+    border-radius: 50%;
+    font-size: 17px;
+    line-height: 23px;
+}
+
+.oj-field {
+    margin-bottom: 17px;
+}
+
+.oj-field label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 11px;
+}
+
+.oj-field strong {
+    color: #e18440;
+}
+
+.oj-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 37px;
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 11px;
+    padding: 0 12px;
+}
+
+.oj-input-wrap:focus-within {
+    border-color: #4b65e7;
+    box-shadow: 0 0 0 2px rgba(75, 101, 231, 0.1);
+}
+
+.oj-input-wrap span {
+    color: #888;
+    font-size: 18px;
+}
+
+.oj-input-wrap input {
+    width: 100%;
+    min-width: 0;
+    outline: none;
+    border: none;
+    background: transparent;
+    color: #333;
+    font-size: 11px;
+}
+
+.oj-input-wrap input::placeholder {
+    color: #999;
+}
+
+.oj-agreements {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin: 22px 0;
+}
+
+.oj-agreements label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.oj-agreements input {
+    accent-color: #4964e6;
+}
+
+.oj-primary-button {
+    width: 100%;
+    min-height: 37px;
+    background: #4964e6;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+.oj-primary-button:hover {
+    background: #3953cb;
+}
+
+.oj-primary-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.oj-secondary-button {
+    width: 100%;
+    border: 1px solid #dbe1fa;
+    color: #4964e6;
+    background: white;
+    padding: 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 11px;
+    margin: 12px 0;
+}
+
+.oj-feedback {
+    font-size: 11px;
+    line-height: 1.6;
+    color: #e53935;
+    margin: 12px 0;
+}
+
+.oj-location-search {
+    margin-top: 30px;
+    border-radius: 22px;
+}
+
+.oj-map-placeholder {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 155px;
+    border-radius: 12px;
+    background: #e9efe7;
+    margin: 10px 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.oj-map-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+            linear-gradient(32deg, transparent 46%, white 47%, white 51%, transparent 52%),
+            linear-gradient(-38deg, transparent 40%, #fff 41%, #fff 44%, transparent 45%);
+    background-size: 90px 80px;
+    opacity: 0.7;
+}
+
+.oj-map-pin {
+    position: absolute;
+    top: 43px;
+    font-size: 28px;
+}
+
+.oj-map-placeholder p {
+    position: relative;
+    margin-top: 72px;
+    font-size: 11px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.oj-map-placeholder small {
+    display: block;
+    margin-top: 5px;
+    color: #777;
+    font-size: 9px;
+    font-weight: normal;
+}
+
+.oj-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.oj-profile-modal {
+    width: 100%;
+    max-width: 395px;
+    background: white;
+    border-radius: 12px;
+    padding: 17px 20px 23px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+}
+
+.oj-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.oj-modal-header h2 {
+    font-size: 14px;
+    margin: 0;
+}
+
+.oj-modal-header button {
+    border: 0;
+    background: transparent;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.oj-modal-content {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 17px;
+}
+
+.oj-avatar-options {
+    display: grid;
+    grid-template-columns: repeat(4, 52px);
+    gap: 8px;
+}
+
+.oj-avatar-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 50%;
+    background: #ddd;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.oj-avatar-option:hover {
+    outline: 2px solid #4964e6;
+}
+
+@media (max-width: 450px) {
+    .oj-signup-page {
+        padding-top: 40px;
+    }
+
+    .oj-modal-content {
+        flex-direction: column;
+    }
+
+    .oj-profile-modal {
+        max-width: 320px;
+    }
+}
