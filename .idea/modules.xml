@@ -2,7 +2,9 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/ccer.iml" filepath="$PROJECT_DIR$/.idea/modules/ccer.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/ccer.main.iml" filepath="$PROJECT_DIR$/.idea/modules/ccer.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/ccer.test.iml" filepath="$PROJECT_DIR$/.idea/modules/ccer.test.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/cheongchuloram.iml" filepath="$PROJECT_DIR$/.idea/cheongchuloram.iml" />
     </modules>
   </component>
