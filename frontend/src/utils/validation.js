@@ -14,13 +14,13 @@ export const validatePassword = (password) => {
     }
 
 
-    if (/\p{Extended_Pictographic}/u.test(password)) {
+    if (!/^[\x21-\x7E]+$/.test(password)) {
         return false;
     }
 
     const condition = [
         /[A-Z]/.test(password), /[a-z]/.test(password),
-        /[0-9]/.test(password), /[^A-Za-z0-9\s]/.test(password)
+        /[0-9]/.test(password), /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/.test(password)
     ];
 
     return condition.filter(Boolean).length >= 2;
