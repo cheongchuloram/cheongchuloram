@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+
+.gradle
+build/
+out/
+
+*.log
+*.tmp
+
+.env
+.env.*
+!.env.example
+
+node_modules/

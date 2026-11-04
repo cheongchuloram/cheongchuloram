@@ -43,7 +43,7 @@
   outline: none;
   background: transparent;
   color: #333333;
-  caret-color: #318AFF;
+  caret-color: 318AFF;
   font-size: 12px;
   font-family: inherit;
 }
@@ -79,4 +79,3 @@
   font-size: 12px;
   font-weight: 700;
 }
-/* test */

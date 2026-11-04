@@ -2,14 +2,35 @@ import { useState, useEffect, useRef } from "react";
 import { searchPlacesByKeyword, getAddressFromCoords, loadKakaoMaps } from "../services/kakaoMapService";
 import "./LocationModal.css";
 
-export default function LocationModal({ onClose, onConfirm, setCurrentLocation, setPlaces }) {
+export default function LocationModal({ onClose, onConfirm, setPlaces, initialLocation }) {
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [locationData, setLocationData] = useState(null); // { lat, lng, address }
+  const [locationData, setLocationData] = useState(
+    initialLocation?.lat != null && initialLocation?.lng != null
+      ? { lat: initialLocation.lat, lng: initialLocation.lng, address: initialLocation.address }
+      : null,
+  );
 
   const miniMapRef = useRef(null); // 미니 지도 DOM 참조
   const miniMapInstanceRef = useRef(null);
   const miniMarkerRef = useRef(null);
+  const initialLocationRef = useRef(locationData);
+
+  function updateMiniMapMarker(lat, lng, kakaoInstance, mapInstance) {
+    const kakao = kakaoInstance || window.kakao;
+    const map = mapInstance || miniMapInstanceRef.current;
+    if (!map || !kakao) return;
+
+    const moveLatLon = new kakao.maps.LatLng(lat, lng);
+    miniMarkerRef.current?.setMap(null);
+
+    const marker = new kakao.maps.Marker({
+      position: moveLatLon,
+      map,
+    });
+    miniMarkerRef.current = marker;
+    map.setCenter(moveLatLon);
+  }
 
   // 1. 미니 지도 초기화 (모달이 뜰 때 실행)
   useEffect(() => {
@@ -21,8 +42,8 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
         if (cancelled || !miniMapRef.current) return;
 
         // 기본 위치 (서울 중심 또는 기본 좌표)
-        const defaultLat = locationData?.lat || 37.566826;
-        const defaultLng = locationData?.lng || 126.978656;
+        const defaultLat = initialLocationRef.current?.lat || 37.566826;
+        const defaultLng = initialLocationRef.current?.lng || 126.978656;
 
         const options = {
           center: new kakao.maps.LatLng(defaultLat, defaultLng),
@@ -34,8 +55,8 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
 
         // 초기 마커 표시
         updateMiniMapMarker(defaultLat, defaultLng, kakao, map);
-      } catch (err) {
-        console.error("미니 지도 로드 실패:", err);
+      } catch (error) {
+        console.error("미니 지도 로드 실패:", error);
       }
     }
 
@@ -45,30 +66,6 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
       cancelled = true;
     };
   }, []);
-
-  // 미니 지도 마커 업데이트 및 중심 이동 함수
-  const updateMiniMapMarker = (lat, lng, kakaoInstance, mapInstance) => {
-    const kakao = kakaoInstance || window.kakao;
-    const map = mapInstance || miniMapInstanceRef.current;
-    if (!map || !kakao) return;
-
-    const moveLatLon = new kakao.maps.LatLng(lat, lng);
-
-    // 기존 마커 제거
-    if (miniMarkerRef.current) {
-      miniMarkerRef.current.setMap(null);
-    }
-
-    // 새 마커 생성
-    const marker = new kakao.maps.Marker({
-      position: moveLatLon,
-      map: map,
-    });
-    miniMarkerRef.current = marker;
-
-    // 지도 중심 이동
-    map.setCenter(moveLatLon);
-  };
 
   // 2. "현재 위치로 설정하기" 버튼 클릭 시 실행
   const handleCurrentLocation = () => {
@@ -88,16 +85,15 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
             const newLoc = { lat, lng, address };
 
             setLocationData(newLoc);
-            if (setCurrentLocation) setCurrentLocation(newLoc);
 
             // 미니 지도와 마커 업데이트
             updateMiniMapMarker(lat, lng);
 
             alert(`현재 위치가 설정되었습니다: ${address}`);
-          } catch (err) {
-            const newLoc = { lat, lng, address: "현재 위치" };
+          } catch (error) {
+            console.warn("현재 좌표의 주소 변환 실패:", error);
+            const newLoc = { lat, lng, address: "주소 확인 실패 - 현재 위치" };
             setLocationData(newLoc);
-            if (setCurrentLocation) setCurrentLocation(newLoc);
             updateMiniMapMarker(lat, lng);
           } finally {
             setLoading(false);
@@ -106,12 +102,7 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
         (error) => {
           setLoading(false);
           console.warn("위치 정보를 가져오지 못했습니다.", error);
-          alert("위치 권한이 거부되었거나 GPS를 사용할 수 없어 서울 중심부로 대체합니다.");
-
-          const defaultLoc = { lat: 37.566826, lng: 126.978656, address: "서울 중심부 (기본)" };
-          setLocationData(defaultLoc);
-          if (setCurrentLocation) setCurrentLocation(defaultLoc);
-          updateMiniMapMarker(defaultLoc.lat, defaultLoc.lng);
+          alert("현재 위치를 가져오지 못했습니다. 검색창에서 출발 주소를 직접 선택해 주세요.");
         },
         { timeout: 10000, enableHighAccuracy: true }
     );
@@ -154,7 +145,11 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
             </svg>
           </button>
           <h2 className="modal-title">위치 설정</h2>
-          <p className="modal-sub">내 현재 위치를 설정해주세요</p>
+          <p className="modal-sub">
+            {initialLocation?.name
+              ? `${initialLocation.name}님의 출발 위치를 설정해주세요`
+              : "참가자의 출발 위치를 설정해주세요"}
+          </p>
 
           <button
               className="btn-currentlocation"

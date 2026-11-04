@@ -7,7 +7,17 @@ const PersonIcon = ({ size = 20, color = "#fff" }) => (
   </svg>
 );
 
-export default function RoomCard({ title, code, members, onChangeLocation, onCalculate }) {
+export default function RoomCard({
+  title,
+  code,
+  members,
+  meetingPoints = [],
+  calculationError = "",
+  isCalculating = false,
+  onChangeLocation,
+  onCalculate,
+  onSelectMeetingPoint,
+}) {
   return (
     <div className="rc-card">
       <h2 className="rc-title">{title}</h2>
@@ -27,20 +37,58 @@ export default function RoomCard({ title, code, members, onChangeLocation, onCal
                 <PersonIcon />
               </div>
               <span className="rc-name">{m.name}</span>
-              {m.me && (
-                <button className="rc-btn-change" onClick={onChangeLocation}>
-                  내 위치 변경
-                </button>
-              )}
+              <button
+                className="rc-btn-change"
+                onClick={() => onChangeLocation?.(m.name)}
+                type="button"
+              >
+                {m.me ? "내 위치 변경" : "출발지 설정"}
+              </button>
             </div>
             <div className="rc-addr">{m.address}</div>
           </li>
         ))}
       </ul>
 
-      <button className="rc-btn-calc" onClick={onCalculate}>
-        계산하기!
+      <button
+        className="rc-btn-calc"
+        disabled={isCalculating}
+        onClick={onCalculate}
+        type="button"
+      >
+        {isCalculating ? "대중교통 시간 계산 중..." : "공평한 장소 계산하기"}
       </button>
+      {calculationError && (
+        <p className="rc-calc-error" role="alert">{calculationError}</p>
+      )}
+      {meetingPoints.length > 0 && (
+        <section className="rc-recommendations" aria-label="이동 시간 편차가 적은 장소">
+          <h3>이동 시간 편차가 적은 장소</h3>
+          <ol>
+            {meetingPoints.map((point) => (
+              <li key={point.stationName}>
+                <button
+                  className="rc-recommendation"
+                  onClick={() => onSelectMeetingPoint?.(point)}
+                  type="button"
+                >
+                  <span className="rc-recommendation-heading">
+                    <strong>{point.stationName}</strong>
+                    <span>편차 {point.timeSpreadMinutes}분</span>
+                  </span>
+                  <span>평균 {point.averageMinutes}분</span>
+                  <span className="rc-travel-times">
+                    {point.memberTravelTimes.map((travelTime) =>
+                      `${travelTime.name} ${travelTime.minutes}분`,
+                    ).join(" · ")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p>대중교통 소요시간 편차가 작은 순으로 정렬했습니다.</p>
+        </section>
+      )}
 
       <div className="rc-chevron">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333333" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
