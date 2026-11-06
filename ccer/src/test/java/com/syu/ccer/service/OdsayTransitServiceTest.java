@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.syu.ccer.dto.TransitMeetingRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -24,6 +25,17 @@ class OdsayTransitServiceTest {
 			  }
 			}
 			""";
+
+	@Test
+	void springCanInstantiateServiceWithMultipleConstructors() {
+		try (var context = new AnnotationConfigApplicationContext()) {
+			context.registerBean(RestClient.Builder.class, RestClient::builder);
+			context.registerBean(OdsayTransitService.class);
+			context.refresh();
+
+			assertThat(context.getBean(OdsayTransitService.class)).isNotNull();
+		}
+	}
 
 	@Test
 	void ranksSeoulCandidatesUsingTravelTimeSpread() {
