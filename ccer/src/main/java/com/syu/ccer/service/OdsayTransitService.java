@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,7 @@ public class OdsayTransitService {
 	private final RestClient restClient;
 	private final String apiKey;
 
+	@Autowired
 	public OdsayTransitService(
 			RestClient.Builder restClientBuilder,
 			@Value("${odsay.api-key:}") String apiKey) {
