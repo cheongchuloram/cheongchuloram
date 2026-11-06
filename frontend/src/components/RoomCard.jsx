@@ -79,7 +79,7 @@ export default function RoomCard({
                   <span>평균 {point.averageMinutes}분</span>
                   <span className="rc-travel-times">
                     {point.memberTravelTimes.map((travelTime) =>
-                      `${travelTime.name} ${travelTime.minutes}분`,
+                      `${travelTime.name} ${travelTime.minutes}분 (환승 ${travelTime.transfers}회 · 도보 ${travelTime.walkingDistanceMeters}m/${travelTime.walkingTimeMinutes}분)`,
                     ).join(" · ")}
                   </span>
                 </button>
