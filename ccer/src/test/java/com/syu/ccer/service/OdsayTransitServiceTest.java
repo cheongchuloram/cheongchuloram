@@ -6,6 +6,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.syu.ccer.config.RestClientConfig;
 import com.syu.ccer.dto.TransitMeetingRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -29,11 +30,11 @@ class OdsayTransitServiceTest {
 	@Test
 	void springCanInstantiateServiceWithMultipleConstructors() {
 		try (var context = new AnnotationConfigApplicationContext()) {
-			context.registerBean(RestClient.Builder.class, RestClient::builder);
-			context.registerBean(OdsayTransitService.class);
+			context.register(RestClientConfig.class, OdsayTransitService.class);
 			context.refresh();
 
 			assertThat(context.getBean(OdsayTransitService.class)).isNotNull();
+			assertThat(context.getBean(RestClient.Builder.class)).isNotNull();
 		}
 	}
 
