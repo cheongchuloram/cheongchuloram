@@ -6,9 +6,11 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.syu.ccer.config.RestClientConfig;
 import com.syu.ccer.dto.TransitMeetingRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -24,6 +26,13 @@ class OdsayTransitServiceTest {
 			  }
 			}
 			""";
+
+	@Test
+	void registersRestClientBuilderBean() {
+		try (var context = new AnnotationConfigApplicationContext(RestClientConfig.class)) {
+			assertThat(context.getBean(RestClient.Builder.class)).isNotNull();
+		}
+	}
 
 	@Test
 	void ranksSeoulCandidatesUsingTravelTimeSpread() {
