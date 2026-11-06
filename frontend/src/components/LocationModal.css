@@ -79,3 +79,15 @@
   font-size: 12px;
   font-weight: 700;
 }
+.location-error {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #d93025;
+}
+
+.location-address {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: #333;
+}
