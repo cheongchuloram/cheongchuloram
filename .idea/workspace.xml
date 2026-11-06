@@ -4,11 +4,17 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment=".dockerignore 추가">
+    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="Test-Merge (11.06.02) - 맵 마커 오류 해결 및 호환성 해결">
+      <change afterPath="$PROJECT_DIR$/ccer/.env" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ccer/run-local.ps1" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/frontend/src/components/SignupTerms.css" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/frontend/src/components/SignupTerms.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ccer/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/ccer/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ccer/src/main/java/com/syu/ccer/service/OdsayTransitService.java" beforeDir="false" afterPath="$PROJECT_DIR$/ccer/src/main/java/com/syu/ccer/service/OdsayTransitService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/components/LocationModal.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/LocationModal.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/components/MapScreen.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/MapScreen.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/Signup.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/Signup.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/Signup.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/Signup.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -161,8 +167,10 @@
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "C:/Cap/JJin/cheongchuloram",
     "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.jshint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.jshint": "",
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
     "project.structure.last.edited": "모듈",
@@ -206,6 +214,7 @@
     <MESSAGE value="CORS 설정 및 헬스체크 API 추가" />
     <MESSAGE value="Merge-10.19.1" />
     <MESSAGE value=".dockerignore 추가" />
-    <option name="LAST_COMMIT_MESSAGE" value=".dockerignore 추가" />
+    <MESSAGE value="Test-Merge (11.06.02) - 맵 마커 오류 해결 및 호환성 해결" />
+    <option name="LAST_COMMIT_MESSAGE" value="Test-Merge (11.06.02) - 맵 마커 오류 해결 및 호환성 해결" />
   </component>
 </project>

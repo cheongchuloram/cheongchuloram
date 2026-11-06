@@ -1,5 +1,8 @@
 
+
 import { useEffect, useState } from "react";
+import { getEmailVError, getPasswordVError } from "../utils/validation";
+import SignupTerms from "./SignupTerms";
 import "./Signup.css";
 
 const DEFAULT_AVATARS = ["👤", "🐱", "🐶", "🐰", "🐻", "🐼", "🦊"];
@@ -32,6 +35,8 @@ export default function Signup() {
         };
     }, [imagePreview]);
 
+    const [activeTerms, setActiveTerms] = useState(null);
+
     const handleImageUpload = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -59,41 +64,38 @@ export default function Signup() {
         setShowProfileModal(false);
     };
 
+
     const validateProfile = () => {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        const passwordTypes = [
-            /[a-zA-Z]/.test(password),
-            /[0-9]/.test(password),
-            /[^a-zA-Z0-9]/.test(password),
-        ].filter(Boolean).length;
-
+        // 닉네임 검사
         if (!nickname.trim()) {
             return "닉네임을 입력해주세요.";
         }
 
-        if (!emailRegex.test(email)) {
-            return "올바른 이메일을 입력해주세요.";
+        // 이메일 검사
+        const emailError = getEmailVError(email);
+        if (emailError) {
+            return emailError;
         }
 
-        if (
-            password.length < 8 ||
-            password.length > 20 ||
-            passwordTypes < 2
-        ) {
-            return "비밀번호는 8~20자, 문자·숫자·특수문자 중 2종류 이상을 조합해주세요.";
+        // 비밀번호 검사
+        const passwordError = getPasswordVError(password);
+        if (passwordError) {
+            return passwordError;
         }
 
+        // 비밀번호 확인
         if (password !== passwordConfirm) {
             return "비밀번호가 일치하지 않습니다.";
         }
 
+        // 필수 약관 확인
         if (!terms || !privacy) {
             return "필수 약관에 모두 동의해주세요.";
         }
 
         return "";
     };
+
 
     const handleNext = (e) => {
         e.preventDefault();
@@ -290,32 +292,63 @@ export default function Signup() {
                             </div>
                         </div>
 
+
                         <div className="oj-agreements">
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    checked={terms}
-                                    onChange={(e) => setTerms(e.target.checked)}
-                                />
-                                [필수] 서비스 이용약관 동의
-                            </label>
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    checked={privacy}
-                                    onChange={(e) => setPrivacy(e.target.checked)}
-                                />
-                                [필수] 개인정보 수집 및 이용 동의
-                            </label>
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    checked={marketing}
-                                    onChange={(e) => setMarketing(e.target.checked)}
-                                />
-                                [선택] 마케팅 정보 수신 동의
-                            </label>
+                            <div className="oj-agreement-row">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={terms}
+                                        onChange={(e) => setTerms(e.target.checked)}
+                                    />
+                                    [필수] 서비스 이용약관 동의
+                                </label>
+                                <button
+                                    type="button"
+                                    className="oj-terms-view"
+                                    onClick={() => setActiveTerms("service")}
+                                >
+                                    내용 보기
+                                </button>
+                            </div>
+
+                            <div className="oj-agreement-row">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={privacy}
+                                        onChange={(e) => setPrivacy(e.target.checked)}
+                                    />
+                                    [필수] 개인정보 수집 및 이용 동의
+                                </label>
+                                <button
+                                    type="button"
+                                    className="oj-terms-view"
+                                    onClick={() => setActiveTerms("privacy")}
+                                >
+                                    내용 보기
+                                </button>
+                            </div>
+
+                            <div className="oj-agreement-row">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={marketing}
+                                        onChange={(e) => setMarketing(e.target.checked)}
+                                    />
+                                    [선택] 마케팅 정보 수신 동의
+                                </label>
+                                <button
+                                    type="button"
+                                    className="oj-terms-view"
+                                    onClick={() => setActiveTerms("marketing")}
+                                >
+                                    내용 보기
+                                </button>
+                            </div>
                         </div>
+
 
                         {message && (
                             <p className="oj-feedback" role="status">{message}</p>
@@ -422,6 +455,13 @@ export default function Signup() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {activeTerms && (
+                <SignupTerms
+                    type={activeTerms}
+                    onClose={() => setActiveTerms(null)}
+                />
             )}
         </div>
     );

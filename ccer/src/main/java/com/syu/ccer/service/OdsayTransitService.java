@@ -14,6 +14,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class OdsayTransitService {
@@ -35,6 +36,7 @@ public class OdsayTransitService {
 	private final RestClient restClient;
 	private final String apiKey;
 
+	@Autowired
 	public OdsayTransitService(
 			RestClient.Builder restClientBuilder,
 			@Value("${odsay.api-key:}") String apiKey) {
