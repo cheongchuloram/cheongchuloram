@@ -30,9 +30,15 @@ Both functions return promises and reject with an error if the SDK, key, coordin
 
 ## Balanced public-transit meeting points
 
-The room's **공평한 장소 계산하기** action sends each participant's origin coordinates to the backend. The backend checks ODsay transit times to nearby candidate stations in Seoul and ranks them by the difference between the longest and shortest member travel time, then by average travel time. The ODsay key stays server-side: configure `ODSAY_API_KEY` in the backend environment (and Render service environment for deployment). Set `VITE_API_URL` in the frontend environment to the backend base URL; local development defaults to `http://localhost:8080`.
+The room's **공평한 장소 계산하기** action requests ODsay transit routes from the browser and ranks nearby candidate stations in Seoul by the difference between the longest and shortest member travel time, then by average travel time. Set the ODsay **URI-platform** key in `frontend/.env.local`:
 
-Each participant must register an origin using the location button before calculating. Do not use a fallback/default coordinate as a participant origin. ODsay usage limits apply because each calculation requests routes for every participant and candidate station.
+```text
+VITE_ODSAY_API_KEY=your_odsay_uri_platform_key
+```
+
+Register and restrict the exact local development and deployed frontend origins in the ODsay application settings. URI-platform keys are included in browser requests and are visible to users; never use a server-platform key here. Do not commit `.env.local`. After changing environment variables, restart the Vite dev server or rebuild/redeploy the frontend.
+
+Each participant must register an origin using the location button before calculating. Do not use a fallback/default coordinate as a participant origin. ODsay usage limits apply because each calculation requests routes for members and candidate stations.
 
 ## Expanding the Oxlint configuration
 
