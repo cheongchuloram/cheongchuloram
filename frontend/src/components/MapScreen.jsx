@@ -61,7 +61,7 @@ export default function MapScreen() {
     // 4. 위치를 수정할 참가자
     const [selectedMemberName, setSelectedMemberName] = useState(null);
 
-    // 5. ODsay 추천 결과 관련 상태
+    // 5. 대중교통 추천 결과 관련 상태
     const [meetingPoints, setMeetingPoints] = useState([]);
     const [calculationError, setCalculationError] = useState("");
     const [isCalculating, setIsCalculating] = useState(false);
@@ -150,7 +150,6 @@ export default function MapScreen() {
         setMeetingPoints([]);
 
         try {
-            // ODsay 추천 함수 실행
             const results = await findBalancedMeetingPoints(members);
 
             // 추천 결과 저장

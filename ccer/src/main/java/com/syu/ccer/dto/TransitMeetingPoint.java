@@ -10,6 +10,14 @@ public record TransitMeetingPoint(
 		int timeSpreadMinutes,
 		List<MemberTravelTime> memberTravelTimes) {
 
-	public record MemberTravelTime(String name, int minutes) {
+	public record MemberTravelTime(
+			String name,
+			int minutes,
+			int transfers,
+			int walkingDistanceMeters,
+			int walkingTimeMinutes) {
+		public MemberTravelTime(String name, int minutes) {
+			this(name, minutes, 0, 0, 0);
+		}
 	}
 }
