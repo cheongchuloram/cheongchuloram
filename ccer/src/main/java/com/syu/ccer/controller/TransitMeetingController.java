@@ -2,7 +2,7 @@ package com.syu.ccer.controller;
 
 import com.syu.ccer.dto.TransitMeetingPoint;
 import com.syu.ccer.dto.TransitMeetingRequest;
-import com.syu.ccer.service.OdsayTransitService;
+import com.syu.ccer.service.KakaoTransitService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -16,9 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/transit")
 public class TransitMeetingController {
-	private final OdsayTransitService transitService;
+	private final KakaoTransitService transitService;
 
-	public TransitMeetingController(OdsayTransitService transitService) {
+	public TransitMeetingController(KakaoTransitService transitService) {
 		this.transitService = transitService;
 	}
 
@@ -28,7 +28,7 @@ public class TransitMeetingController {
 			List<TransitMeetingPoint> meetingPoints = transitService.recommendMeetingPoints(request);
 			return ResponseEntity.ok(meetingPoints);
 		} catch (IllegalStateException exception) {
-			HttpStatus status = exception.getMessage().contains("ODSAY_API_KEY")
+			HttpStatus status = exception.getMessage().contains("KAKAO_REST_API_KEY")
 					? HttpStatus.SERVICE_UNAVAILABLE
 					: HttpStatus.BAD_GATEWAY;
 			return ResponseEntity.status(status).body(Map.of("message", exception.getMessage()));
