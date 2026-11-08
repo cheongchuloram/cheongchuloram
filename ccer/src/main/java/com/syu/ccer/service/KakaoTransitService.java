@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -18,7 +19,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
-public class OdsayTransitService {
+public class KakaoTransitService {
 	private static final int CANDIDATE_COUNT = 5;
 	private static final List<MeetingStation> SEOUL_STATIONS = List.of(
 			new MeetingStation("서울역", 37.5547, 126.9707),
@@ -38,9 +39,9 @@ public class OdsayTransitService {
 	private final String apiKey;
 
 	@Autowired
-	public OdsayTransitService(
+	public KakaoTransitService(
 			RestClient.Builder restClientBuilder,
-			@Value("${odsay.api-key:}") String apiKey) {
+			@Value("${kakao.maps.rest-api-key:}") String apiKey) {
 		this(createRestClient(restClientBuilder), apiKey);
 	}
 
@@ -49,19 +50,19 @@ public class OdsayTransitService {
 		requestFactory.setConnectTimeout(Duration.ofSeconds(5));
 		requestFactory.setReadTimeout(Duration.ofSeconds(12));
 		return restClientBuilder
-				.baseUrl("https://api.odsay.com")
+				.baseUrl("https://dapi.kakao.com")
 				.requestFactory(requestFactory)
 				.build();
 	}
 
-	OdsayTransitService(RestClient restClient, String apiKey) {
+	KakaoTransitService(RestClient restClient, String apiKey) {
 		this.restClient = restClient;
 		this.apiKey = apiKey;
 	}
 
 	public List<TransitMeetingPoint> recommendMeetingPoints(TransitMeetingRequest request) {
 		if (apiKey == null || apiKey.isBlank()) {
-			throw new IllegalStateException("백엔드 ODSAY_API_KEY 환경변수를 설정해 주세요.");
+			throw new IllegalStateException("백엔드 KAKAO_REST_API_KEY 환경변수를 설정해 주세요.");
 		}
 
 		List<MemberOrigin> members = request.members();
@@ -78,12 +79,12 @@ public class OdsayTransitService {
 			List<MemberTravelTime> travelTimes = new ArrayList<>();
 			boolean reachableByEveryone = true;
 			for (MemberOrigin member : members) {
-				var minutes = findTravelTime(member, candidate);
-				if (minutes.isEmpty()) {
+				Optional<MemberTravelTime> travelTime = findTravelTime(member, candidate);
+				if (travelTime.isEmpty()) {
 					reachableByEveryone = false;
 					break;
 				}
-				travelTimes.add(new MemberTravelTime(member.name(), minutes.getAsInt()));
+				travelTimes.add(travelTime.get());
 			}
 
 			if (reachableByEveryone) {
@@ -109,38 +110,95 @@ public class OdsayTransitService {
 				.toList();
 	}
 
-	private java.util.OptionalInt findTravelTime(MemberOrigin origin, MeetingStation destination) {
+	private Optional<MemberTravelTime> findTravelTime(MemberOrigin origin, MeetingStation destination) {
 		try {
 			JsonNode response = restClient.get()
 					.uri(uriBuilder -> uriBuilder
-							.path("/v1/api/searchPubTransPathT")
-							.queryParam("apiKey", apiKey)
-							.queryParam("SX", origin.lng())
-							.queryParam("SY", origin.lat())
-							.queryParam("EX", destination.lng())
-							.queryParam("EY", destination.lat())
+							.path("/v2/routing/publictraffic")
+							.queryParam("start_x", origin.lng())
+							.queryParam("start_y", origin.lat())
+							.queryParam("end_x", destination.lng())
+							.queryParam("end_y", destination.lat())
 							.build())
+					.header("Authorization", "KakaoAK " + apiKey)
 					.retrieve()
 					.body(JsonNode.class);
 
-			if (response != null && response.has("error")) {
-				throw new IllegalStateException("ODsay가 경로 요청을 거부했습니다. API 키와 사용량을 확인해 주세요.");
-			}
-			JsonNode paths = response == null ? null : response.path("result").path("path");
-			if (paths == null || !paths.isArray() || paths.isEmpty()) {
-				return java.util.OptionalInt.empty();
+			if (response == null || !response.hasNonNull("status")
+					|| response.path("status").asText().isBlank()) {
+				throw new IllegalStateException("카카오 대중교통 경로 응답에 status 필드가 없습니다.");
 			}
 
-			JsonNode totalTime = paths.get(0).path("info").path("totalTime");
-			if (!totalTime.canConvertToInt() || totalTime.asInt() <= 0) {
-				throw new IllegalStateException("ODsay 경로 응답에 유효한 이동 시간이 없습니다.");
+			JsonNode routes = response.path("routes");
+			if (!routes.isArray()) {
+				throw new IllegalStateException("카카오 대중교통 경로 응답에 routes 목록이 없습니다.");
 			}
-			return java.util.OptionalInt.of(totalTime.asInt());
+			if (routes.isEmpty()) {
+				return Optional.empty();
+			}
+
+			long shortestTimeSeconds = Long.MAX_VALUE;
+			int shortestTransfers = 0;
+			long shortestWalkingTimeSeconds = 0;
+			long shortestWalkingDistanceMeters = 0;
+			boolean foundValidRoute = false;
+			for (JsonNode route : routes) {
+				JsonNode properties = route.path("properties");
+				JsonNode totalTime = properties.path("totalTime");
+				JsonNode transfers = properties.path("transfers");
+				JsonNode steps = route.path("steps");
+				if (!totalTime.canConvertToLong() || totalTime.asLong() <= 0
+						|| !transfers.canConvertToInt() || transfers.asInt() < 0
+						|| !steps.isArray() || totalTime.asLong() >= shortestTimeSeconds) {
+					continue;
+				}
+
+				long walkingTimeSeconds = 0;
+				long walkingDistanceMeters = 0;
+				boolean validWalkingDetails = true;
+				for (JsonNode step : steps) {
+					JsonNode stepProperties = step.path("properties");
+					if ("WALKING".equals(stepProperties.path("type").asText())) {
+						JsonNode time = stepProperties.path("time");
+						JsonNode distance = stepProperties.path("distance");
+						if (!time.canConvertToLong() || time.asLong() < 0
+								|| !distance.canConvertToLong() || distance.asLong() < 0) {
+							validWalkingDetails = false;
+							break;
+						}
+						walkingTimeSeconds += time.asLong();
+						walkingDistanceMeters += distance.asLong();
+					}
+				}
+
+				if (validWalkingDetails) {
+					foundValidRoute = true;
+					shortestTimeSeconds = totalTime.asLong();
+					shortestTransfers = transfers.asInt();
+					shortestWalkingTimeSeconds = walkingTimeSeconds;
+					shortestWalkingDistanceMeters = walkingDistanceMeters;
+				}
+			}
+			if (!foundValidRoute) {
+				throw new IllegalStateException(
+						"카카오 대중교통 경로 응답에 유효한 totalTime, transfers, steps 또는 도보 정보가 없습니다.");
+			}
+
+			return Optional.of(new MemberTravelTime(
+					origin.name(),
+					toMinutes(shortestTimeSeconds),
+					shortestTransfers,
+					Math.toIntExact(shortestWalkingDistanceMeters),
+					toMinutes(shortestWalkingTimeSeconds)));
 		} catch (RestClientException exception) {
 			throw new IllegalStateException(
-					"ODsay 대중교통 경로 조회에 실패했습니다. API 키, 허용량, 네트워크를 확인해 주세요.",
+					"카카오 대중교통 경로 조회에 실패했습니다. REST API 키, 쿼터, 네트워크를 확인해 주세요.",
 					exception);
 		}
+	}
+
+	private static int toMinutes(long seconds) {
+		return Math.toIntExact((seconds + 59) / 60);
 	}
 
 	private static double distanceSquared(double lat1, double lng1, double lat2, double lng2) {
