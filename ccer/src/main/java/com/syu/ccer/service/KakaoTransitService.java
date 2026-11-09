@@ -64,7 +64,16 @@ public class KakaoTransitService {
 			new MeetingStation("노량진역", 37.5134, 126.9420),
 			new MeetingStation("오목교역", 37.5245, 126.8750),
 			new MeetingStation("미아사거리역", 37.6133, 127.0300),
-			new MeetingStation("연신내역", 37.6190, 126.9210));
+			new MeetingStation("연신내역", 37.6190, 126.9210),
+			new MeetingStation("공덕역", 37.5441, 126.9516),
+			new MeetingStation("청량리역", 37.5800, 127.0473),
+			new MeetingStation("강변역", 37.5351, 127.0947),
+			new MeetingStation("동대문역", 37.5714, 127.0097),
+			new MeetingStation("신당역", 37.5657, 127.0175),
+			new MeetingStation("교대역", 37.4934, 127.0140),
+			new MeetingStation("삼각지역", 37.5347, 126.9730),
+			new MeetingStation("불광역", 37.6105, 126.9290),
+			new MeetingStation("신설동역", 37.5761, 127.0247));
 
 	private static RestClient createRestClient(RestClient.Builder restClientBuilder) {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
