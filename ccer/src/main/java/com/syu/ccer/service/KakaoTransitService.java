@@ -20,6 +20,12 @@ import org.springframework.web.client.RestClientException;
 @Service
 public class KakaoTransitService {
 	private static final int CANDIDATE_COUNT = 5;
+	private static final int PREFERRED_MAX_TIME_GAP_MINUTES = 15;
+	private static final int MAX_TRAVEL_TIME_MINUTES = 45;
+	private static final double MEAN_WEIGHT = 0.15;
+	private static final double STANDARD_DEVIATION_WEIGHT = 0.45;
+	private static final double TIME_GAP_WEIGHT = 0.40;
+	private static final double MAX_TRAVEL_PENALTY_PER_MINUTE = 0.5;
 	private static final List<MeetingStation> SEOUL_STATIONS = List.of(
 			new MeetingStation("서울역", 37.5547, 126.9707),
 			new MeetingStation("시청역", 37.5657, 126.9779),
@@ -103,10 +109,60 @@ public class KakaoTransitService {
 			throw new IllegalStateException("모든 참가자가 대중교통으로 이동할 수 있는 서울 후보지를 찾지 못했습니다.");
 		}
 
-		return evaluated.stream()
-				.sorted(Comparator.comparingInt(TransitMeetingPoint::timeSpreadMinutes)
-						.thenComparingInt(TransitMeetingPoint::averageMinutes))
+		return rankMeetingPoints(evaluated);
+	}
+
+	static List<TransitMeetingPoint> rankMeetingPoints(List<TransitMeetingPoint> meetingPoints) {
+		return meetingPoints.stream()
+				.map(KakaoTransitService::scoreMeetingPoint)
+				.sorted(Comparator
+						.comparingInt((ScoredMeetingPoint scored) ->
+								scored.timeGapMinutes() <= PREFERRED_MAX_TIME_GAP_MINUTES ? 0 : 1)
+						.thenComparingInt(scored -> scored.timeGapMinutes() <= PREFERRED_MAX_TIME_GAP_MINUTES
+								? 0 : scored.timeGapMinutes())
+						.thenComparingDouble(ScoredMeetingPoint::fairScore)
+						.thenComparingInt(ScoredMeetingPoint::maximumMinutes)
+						.thenComparingDouble(ScoredMeetingPoint::meanMinutes))
+				.map(ScoredMeetingPoint::meetingPoint)
 				.toList();
+	}
+
+	private static ScoredMeetingPoint scoreMeetingPoint(TransitMeetingPoint meetingPoint) {
+		List<MemberTravelTime> travelTimes = meetingPoint.memberTravelTimes();
+		if (travelTimes == null || travelTimes.isEmpty()
+				|| travelTimes.stream().anyMatch(travelTime ->
+						travelTime == null || travelTime.minutes() <= 0)) {
+			throw new IllegalArgumentException("후보 장소의 참여자별 이동시간이 누락되었거나 올바르지 않습니다.");
+		}
+
+		double meanMinutes = travelTimes.stream()
+				.mapToInt(MemberTravelTime::minutes)
+				.average()
+				.orElseThrow();
+		double variance = travelTimes.stream()
+				.mapToDouble(travelTime -> Math.pow(travelTime.minutes() - meanMinutes, 2))
+				.average()
+				.orElseThrow();
+		double standardDeviation = Math.sqrt(variance);
+		int minimumMinutes = travelTimes.stream().mapToInt(MemberTravelTime::minutes).min().orElseThrow();
+		int maximumMinutes = travelTimes.stream().mapToInt(MemberTravelTime::minutes).max().orElseThrow();
+		int timeGapMinutes = maximumMinutes - minimumMinutes;
+		double maxTravelPenalty = Math.max(0, maximumMinutes - MAX_TRAVEL_TIME_MINUTES)
+				* MAX_TRAVEL_PENALTY_PER_MINUTE;
+		double fairScore = meanMinutes * MEAN_WEIGHT
+				+ standardDeviation * STANDARD_DEVIATION_WEIGHT
+				+ timeGapMinutes * TIME_GAP_WEIGHT
+				+ maxTravelPenalty;
+
+		return new ScoredMeetingPoint(meetingPoint, meanMinutes, maximumMinutes, timeGapMinutes, fairScore);
+	}
+
+	private record ScoredMeetingPoint(
+			TransitMeetingPoint meetingPoint,
+			double meanMinutes,
+			int maximumMinutes,
+			int timeGapMinutes,
+			double fairScore) {
 	}
 
 	private Optional<MemberTravelTime> findTravelTime(MemberOrigin origin, MeetingStation destination) {

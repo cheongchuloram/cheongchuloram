@@ -86,7 +86,7 @@ export default function RoomCard({
               </li>
             ))}
           </ol>
-          <p>대중교통 소요시간 편차가 작은 순으로 정렬했습니다.</p>
+          <p>이동시간 공정성과 최대 이동시간을 고려해 정렬했습니다.</p>
         </section>
       )}
 
