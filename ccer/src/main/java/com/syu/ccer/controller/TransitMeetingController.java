@@ -2,6 +2,7 @@ package com.syu.ccer.controller;
 
 import com.syu.ccer.dto.TransitMeetingPoint;
 import com.syu.ccer.dto.TransitMeetingRequest;
+import com.syu.ccer.service.KakaoApiQuotaExceededException;
 import com.syu.ccer.service.KakaoTransitService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -27,6 +28,9 @@ public class TransitMeetingController {
 		try {
 			List<TransitMeetingPoint> meetingPoints = transitService.recommendMeetingPoints(request);
 			return ResponseEntity.ok(meetingPoints);
+		} catch (KakaoApiQuotaExceededException exception) {
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+					.body(Map.of("message", exception.getMessage()));
 		} catch (IllegalStateException exception) {
 			HttpStatus status = exception.getMessage().contains("KAKAO_REST_API_KEY")
 					? HttpStatus.SERVICE_UNAVAILABLE

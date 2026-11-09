@@ -51,6 +51,18 @@ class FairMeetingPointRankingTest {
 	}
 
 	@Test
+	void treatsTenMinutesAsWithinThePreferredGapAndRanksByAverage() {
+		TransitMeetingPoint atThreshold = meetingPoint("at-threshold", 20, 30);
+		TransitMeetingPoint belowThresholdButLonger = meetingPoint("longer", 30, 40);
+		TransitMeetingPoint overThresholdWithShorterAverage = meetingPoint("over-threshold", 10, 21);
+
+		assertThat(KakaoTransitService.rankMeetingPoints(
+					List.of(overThresholdWithShorterAverage, belowThresholdButLonger, atThreshold)))
+				.extracting(TransitMeetingPoint::stationName)
+				.containsExactly("at-threshold", "longer", "over-threshold");
+	}
+
+	@Test
 	void choosesSmallestGapFirstWhenNoCandidateMeetsPreferredGap() {
 		TransitMeetingPoint widerGap = meetingPoint("wider", 10, 30, 50);
 		TransitMeetingPoint smallestGap = meetingPoint("smallest", 60, 70, 80);
