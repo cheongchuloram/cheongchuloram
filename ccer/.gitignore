@@ -38,3 +38,4 @@ out/
 # Local backend execution script
 /ccer/run-local.ps1
 /ccer/.env
+/.env

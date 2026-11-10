@@ -74,7 +74,10 @@ export default function RoomCard({
                 >
                   <span className="rc-recommendation-heading">
                     <strong>{point.stationName}</strong>
-                    <span>편차 {point.timeSpreadMinutes}분</span>
+                    <span>
+                      {point.timeSpreadMinutes <= 10 ? "10분 이내" : "기준 초과"}
+                      {` · 편차 ${point.timeSpreadMinutes}분`}
+                    </span>
                   </span>
                   <span>평균 {point.averageMinutes}분</span>
                   <span className="rc-travel-times">
@@ -86,7 +89,7 @@ export default function RoomCard({
               </li>
             ))}
           </ol>
-          <p>대중교통 소요시간 편차가 작은 순으로 정렬했습니다.</p>
+          <p>편차 10분 이내 후보를 우선하고, 없으면 편차가 작은 순으로 표시합니다.</p>
         </section>
       )}
 
