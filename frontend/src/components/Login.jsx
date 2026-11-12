@@ -43,7 +43,7 @@ export default function Login({ onLoginSuccess }) {
             <div className="login-card">
                 <div className="login-header">
                     <span className="login-logo-icon">🗺️</span>
-                    <h2>청출어람 로그인</h2>
+                    <h2>오작교</h2>
                     <p>공평한 만남의 장소를 찾아보세요</p>
                 </div>
 
