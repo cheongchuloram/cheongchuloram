@@ -10,7 +10,7 @@
       <sourceFolder url="file://$MODULE_DIR$/../../ccer/src/main/java" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/../../ccer/src/main/resources" type="java-resource" />
     </content>
-    <orderEntry type="jdk" jdkName="21" jdkType="JavaSDK" />
+    <orderEntry type="jdk" jdkName="ms-21" jdkType="JavaSDK" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="library" scope="PROVIDED" name="Gradle: org.projectlombok:lombok:1.18.46" level="project" />
     <orderEntry type="library" name="Gradle: org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3" level="project" />

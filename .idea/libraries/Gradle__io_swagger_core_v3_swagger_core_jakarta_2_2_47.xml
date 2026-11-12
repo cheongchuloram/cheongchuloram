@@ -2,11 +2,11 @@
   <library name="Gradle: io.swagger.core.v3:swagger-core-jakarta:2.2.47" type="java-imported" external-system-id="GRADLE">
     <properties groupId="io.swagger.core.v3" artifactId="swagger-core-jakarta" version="2.2.47" baseVersion="2.2.47" />
     <CLASSES>
-      <root url="jar://$PROJECT_DIR$/../.gradle/caches/modules-2/files-2.1/io.swagger.core.v3/swagger-core-jakarta/2.2.47/dfc9823d4661ab1caa06f55977e15af795d3328e/swagger-core-jakarta-2.2.47.jar!/" />
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/io.swagger.core.v3/swagger-core-jakarta/2.2.47/dfc9823d4661ab1caa06f55977e15af795d3328e/swagger-core-jakarta-2.2.47.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$PROJECT_DIR$/../.gradle/caches/modules-2/files-2.1/io.swagger.core.v3/swagger-core-jakarta/2.2.47/55d1b20d83ffad2cc21d614a28686bf9a7cc7df9/swagger-core-jakarta-2.2.47-sources.jar!/" />
+      <root url="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/io.swagger.core.v3/swagger-core-jakarta/2.2.47/55d1b20d83ffad2cc21d614a28686bf9a7cc7df9/swagger-core-jakarta-2.2.47-sources.jar!/" />
     </SOURCES>
   </library>
 </component>
