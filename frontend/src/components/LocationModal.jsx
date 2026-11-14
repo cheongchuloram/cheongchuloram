@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { searchPlacesByKeyword, getAddressFromCoords, loadKakaoMaps } from "../services/kakaoMapService";
 import "./LocationModal.css";
 import { validateSeoulLocation } from "../utils/seoulRange";
+import { resolveDefaultAddressOrigin } from "../services/originService";
 
 export default function LocationModal({ onClose, onConfirm, setPlaces }) {
   const [keyword, setKeyword] = useState("");
@@ -71,7 +72,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
     map.setCenter(moveLatLon);
   };
 
-   // 2. "현재 위치로 설정하기" 버튼 클릭 시 실행
+  // 2. "현재 위치로 설정하기" 버튼 클릭 시 실행
   const handleCurrentLocation = () => {
     if (!navigator.geolocation) {
       alert("이 브라우저는 위치 정보를 지원하지 않습니다. 장소를 검색하거나 지도에서 직접 지정해 주세요.");
@@ -126,6 +127,25 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
     );
   };
 
+  // "기본 주소로 설정하기" 버튼 클릭 시 실행
+  const handleDefaultAddress = async () => {
+    setLoading(true);
+    try {
+      const result = await resolveDefaultAddressOrigin();
+      if (!result.ok) {
+        alert(result.message);
+        return; // 출발지를 선택하지 않는다
+      }
+
+      const { lat, lng, address } = result.origin;
+      // 현재 위치와 같은 방식: 선택만 하고, 저장은 "설정 완료" 시점에 MapScreen이 서울 검증 후 처리
+      setLocationData({ lat, lng, address });
+      updateMiniMapMarker(lat, lng);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // 3. 검색창 입력 및 엔터/검색 연동
   const handleSearchChange = async (e) => {
     const value = e.target.value;
@@ -149,7 +169,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
     }
   };
 
-    // 4. 설정 완료 버튼 누를 때
+  // 4. 설정 완료 버튼 누를 때
   const handleConfirmClick = () => {
     if (!locationData) {
       alert("위치를 먼저 선택해 주세요. 현재 위치를 쓰거나 장소를 검색해 지정할 수 있어요.");
@@ -175,6 +195,13 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
               disabled={loading}
           >
             {loading ? "위치 확인 중..." : "현재 위치로 설정하기"}
+          </button>
+          <button
+              className="btn-currentlocation"
+              onClick={handleDefaultAddress}
+              disabled={loading}
+          >
+            기본 주소로 설정하기
           </button>
 
           {locationData?.address && (
