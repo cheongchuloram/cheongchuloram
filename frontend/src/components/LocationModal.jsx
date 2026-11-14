@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { searchPlacesByKeyword, getAddressFromCoords, loadKakaoMaps } from "../services/kakaoMapService";
 import "./LocationModal.css";
+import { validateSeoulLocation } from "../utils/seoulRange";
 
-export default function LocationModal({ onClose, onConfirm, setCurrentLocation, setPlaces }) {
+export default function LocationModal({ onClose, onConfirm, setPlaces }) {
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(false);
   const [locationData, setLocationData] = useState(null); // { lat, lng, address }
@@ -70,10 +71,10 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
     map.setCenter(moveLatLon);
   };
 
-  // 2. "현재 위치로 설정하기" 버튼 클릭 시 실행
+   // 2. "현재 위치로 설정하기" 버튼 클릭 시 실행
   const handleCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert("이 브라우저는 위치 정보를 지원하지 않습니다.");
+      alert("이 브라우저는 위치 정보를 지원하지 않습니다. 장소를 검색하거나 지도에서 직접 지정해 주세요.");
       return;
     }
 
@@ -84,21 +85,27 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
           const lng = position.coords.longitude;
 
           try {
-            const address = await getAddressFromCoords(lat, lng);
-            const newLoc = { lat, lng, address };
+            // 서울 범위 검증 (주소는 아래에서 조회하므로 좌표만 먼저 확인)
+            const check = await validateSeoulLocation({ lat, lng });
+            if (!check.ok) {
+              alert(check.message);
+              return; // 서울 밖이면 선택하지 않는다
+            }
 
-            setLocationData(newLoc);
-            if (setCurrentLocation) setCurrentLocation(newLoc);
+            let address;
+            try {
+              address = await getAddressFromCoords(lat, lng);
+            } catch {
+              address = "현재 위치";
+            }
 
-            // 미니 지도와 마커 업데이트
+            // 출발지로 바로 저장하지 않고 선택만 한다 (저장은 "설정 완료" 시 MapScreen에서)
+            setLocationData({ lat, lng, address });
             updateMiniMapMarker(lat, lng);
 
-            alert(`현재 위치가 설정되었습니다: ${address}`);
-          } catch (err) {
-            const newLoc = { lat, lng, address: "현재 위치" };
-            setLocationData(newLoc);
-            if (setCurrentLocation) setCurrentLocation(newLoc);
-            updateMiniMapMarker(lat, lng);
+            if (address !== "현재 위치") {
+              alert(`현재 위치가 선택되었습니다: ${address}`);
+            }
           } finally {
             setLoading(false);
           }
@@ -106,12 +113,14 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
         (error) => {
           setLoading(false);
           console.warn("위치 정보를 가져오지 못했습니다.", error);
-          alert("위치 권한이 거부되었거나 GPS를 사용할 수 없어 서울 중심부로 대체합니다.");
 
-          const defaultLoc = { lat: 37.566826, lng: 126.978656, address: "서울 중심부 (기본)" };
-          setLocationData(defaultLoc);
-          if (setCurrentLocation) setCurrentLocation(defaultLoc);
-          updateMiniMapMarker(defaultLoc.lat, defaultLoc.lng);
+          // 대체 좌표(서울시청)를 출발지로 저장하지 않는다. 안내만 하고 직접 지정을 유도한다.
+          const messages = {
+            1: "위치 권한이 거부되었습니다. 브라우저 설정에서 허용하거나, 아래에서 장소를 검색해 직접 지정해 주세요.",
+            2: "현재 위치를 확인할 수 없습니다. GPS·네트워크를 확인하거나 장소를 검색해 지정해 주세요.",
+            3: "위치 확인 시간이 초과되었습니다. 다시 시도하거나 장소를 검색해 지정해 주세요.",
+          };
+          alert(messages[error.code] ?? messages[2]);
         },
         { timeout: 10000, enableHighAccuracy: true }
     );
@@ -140,8 +149,12 @@ export default function LocationModal({ onClose, onConfirm, setCurrentLocation, 
     }
   };
 
-  // 4. 설정 완료 버튼 누를 때
+    // 4. 설정 완료 버튼 누를 때
   const handleConfirmClick = () => {
+    if (!locationData) {
+      alert("위치를 먼저 선택해 주세요. 현재 위치를 쓰거나 장소를 검색해 지정할 수 있어요.");
+      return;
+    }
     if (onConfirm) onConfirm(locationData);
   };
 
