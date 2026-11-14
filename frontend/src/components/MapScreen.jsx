@@ -4,6 +4,7 @@ import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
 import { getAddressFromCoords } from "../services/kakaoMapService";
 import "./MapScreen.css";
+import { validateSeoulLocation } from "../utils/seoulRange";
 
 const initialMembers = [
     { name: "김민지 (나)", color: "#f4a6a6", address: "OO구 OO로 OO-OO", lat: 37.642952, lng: 127.105476, me: true },
@@ -24,8 +25,19 @@ export default function MapScreen() {
     // 💡 [추가] 위치 지정 모드 활성화 상태 (기본값: false)
     const [isSelectingLocation, setIsSelectingLocation] = useState(false);
 
-    const handleConfirmLocation = (locationData) => {
+    const handleConfirmLocation = async (locationData) => {
         if (locationData) {
+            // address는 넘기지 않는다: "현재 위치" 같은 대체 문구가 들어올 수 있어서
+            // 서울 여부는 좌표로 주소를 다시 조회해서 판단한다
+            const check = await validateSeoulLocation({
+                lat: locationData.lat,
+                lng: locationData.lng,
+            });
+            if (!check.ok) {
+                alert(check.message);
+                return; // 모달은 열어둔 채로 다시 선택하게 한다
+            }
+
             setCurrentLocation(locationData);
 
             setMembers((prevMembers) =>
@@ -43,6 +55,13 @@ export default function MapScreen() {
 
         try {
             const address = await getAddressFromCoords(lat, lng);
+
+            const check = await validateSeoulLocation({ lat, lng, address });
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+
             const confirmed = window.confirm(`[${address}]\n이 위치를 내 출발지로 설정하시겠습니까?`);
 
             if (confirmed) {
@@ -59,6 +78,13 @@ export default function MapScreen() {
                 setIsSelectingLocation(false);
             }
         } catch (err) {
+            // 주소 변환 실패: 좌표만으로 서울 범위 검증
+            const check = await validateSeoulLocation({ lat, lng });
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+
             const confirmed = window.confirm(`[직접 선택한 위치]\n이 위치를 내 출발지로 설정하시겠습니까?`);
             if (confirmed) {
                 const clickedLocation = { lat, lng, address: "직접 선택한 위치" };
