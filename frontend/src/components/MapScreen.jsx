@@ -5,6 +5,8 @@ import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
 import { getAddressFromCoords } from "../services/kakaoMapService";
 import { findBalancedMeetingPoints } from "../services/transitMeetingService";
+import { validateSeoulLocation } from "../utils/seoulRange";
+import { resolveDefaultAddressOrigin } from "../services/originService";
 import "./MapScreen.css";
 
 // 임시 참가자 데이터
@@ -69,6 +71,7 @@ export default function MapScreen() {
 
     // 지환이의 지도 직접 위치 지정 기능 복구
     const [isSelectingLocation, setIsSelectingLocation] = useState(false);
+    const [isLoadingDefaultOrigin, setIsLoadingDefaultOrigin] = useState(false);
 
     // 출발지가 변경되면 이전 추천 결과 초기화
     const resetMeetingPoints = () => {
@@ -89,7 +92,7 @@ export default function MapScreen() {
     };
 
     // 위치 설정 모달에서 출발지 확정
-    const handleConfirmLocation = (locationData) => {
+    const handleConfirmLocation = async (locationData) => {
         if (
             !locationData ||
             locationData.lat == null ||
@@ -105,10 +108,26 @@ export default function MapScreen() {
         const lat = Number(locationData.lat);
         const lng = Number(locationData.lng);
 
+        try {
+            // 서울 범위 검증
+            // 모달의 표시용 주소가 부정확할 수 있으므로 좌표로 확인
+            const check = await validateSeoulLocation({ lat, lng });
+
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+        } catch (error) {
+            console.error("서울 범위 검증 오류:", error);
+            alert("위치 검증에 실패했습니다.");
+            return;
+        }
+
         const selectedMember = members.find(
             (member) => member.name === selectedMemberName
         );
 
+        // 선택한 참가자의 출발지 업데이트
         setMembers((prevMembers) =>
             prevMembers.map((member) =>
                 member.name === selectedMemberName
@@ -122,6 +141,7 @@ export default function MapScreen() {
             )
         );
 
+        // 내 출발지인 경우 지도에도 반영
         if (selectedMember?.me) {
             const updatedLocation = {
                 ...locationData,
@@ -133,7 +153,9 @@ export default function MapScreen() {
             setSelectedPlace(updatedLocation);
         }
 
+        // 기존 추천 결과 초기화
         resetMeetingPoints();
+
         handleCloseLocation();
     };
 
@@ -145,14 +167,35 @@ export default function MapScreen() {
             !Number.isFinite(Number(lat)) ||
             !Number.isFinite(Number(lng))
         ) {
+            alert("올바른 위치가 아닙니다.");
+            return;
+        }
+
+        const latitude = Number(lat);
+        const longitude = Number(lng);
+
+        // 서울 범위 검증
+        try {
+            const check = await validateSeoulLocation({
+                lat: latitude,
+                lng: longitude,
+            });
+
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+        } catch (error) {
+            console.error("서울 범위 검증 오류:", error);
+            alert("위치 검증에 실패했습니다.");
             return;
         }
 
         let address = "직접 선택한 위치";
 
         try {
-            const result = await getAddressFromCoords(lat, lng);
-            if (result) {
+            const result = await getAddressFromCoords(latitude, longitude);
+            if (typeof result === "string" && result.trim()) {
                 address = result;
             }
         } catch (error) {
@@ -166,34 +209,85 @@ export default function MapScreen() {
         if (!confirmed) return;
 
         const clickedLocation = {
-            lat: Number(lat),
-            lng: Number(lng),
+            lat: latitude,
+            lng: longitude,
             address,
         };
 
-        // 지도 위치 업데이트
         setCurrentLocation(clickedLocation);
         setSelectedPlace(clickedLocation);
 
-        // 본인의 출발지 정보 변경
         setMembers((prevMembers) =>
             prevMembers.map((member) =>
                 member.me
                     ? {
                         ...member,
                         address,
-                        lat: Number(lat),
-                        lng: Number(lng),
+                        lat: latitude,
+                        lng: longitude,
                     }
                     : member
             )
         );
 
-        // 기존 추천 결과 초기화
         resetMeetingPoints();
-
-        // 위치 지정 모드 해제
         setIsSelectingLocation(false);
+    };
+    // 마이페이지에 등록된 기본 주소를 내 출발지로 설정
+    const handleUseDefaultOrigin = async () => {
+        // 중복 실행 방지
+        if (isLoadingDefaultOrigin || isCalculating) return;
+
+        setIsLoadingDefaultOrigin(true);
+
+        try {
+            // 1. 마이페이지의 기본 주소 조회
+            const result = await resolveDefaultAddressOrigin();
+
+            // 2. 기본 주소가 없거나 검증에 실패한 경우
+            if (!result.ok) {
+                alert(result.message);
+                return;
+            }
+
+            // 3. 주소와 좌표 가져오기
+            const { lat, lng, address } = result.origin;
+
+            const defaultLocation = {
+                lat: Number(lat),
+                lng: Number(lng),
+                address,
+            };
+
+            // 4. 메인 지도 위치 변경
+            setCurrentLocation(defaultLocation);
+            setSelectedPlace(defaultLocation);
+
+            // 5. 내 출발지 정보 변경
+            setMembers((prevMembers) =>
+                prevMembers.map((member) =>
+                    member.me
+                        ? {
+                            ...member,
+                            ...defaultLocation,
+                        }
+                        : member
+                )
+            );
+
+            // 6. 이전 중간 지점 추천 결과 초기화
+            resetMeetingPoints();
+
+            // 7. 지도 직접 지정 모드 해제
+            setIsSelectingLocation(false);
+
+            alert("기본 주소를 내 출발지로 설정했습니다.");
+        } catch (error) {
+            console.error("기본 주소 적용 실패:", error);
+            alert("기본 주소를 불러오는 데 실패했습니다.");
+        } finally {
+            setIsLoadingDefaultOrigin(false);
+        }
     };
 
     // 대중교통 기반 공평한 중간 지점 계산
@@ -252,6 +346,37 @@ export default function MapScreen() {
 
                 <button className="btn-exit" type="button">
                     방 나가기
+                </button>
+            </div>
+            
+            {/* 마이페이지 기본 주소를 출발지로 적용하는 버튼 */}
+            <div
+                style={{
+                    position: "absolute",
+                    bottom: "85px",
+                    right: "20px",
+                    zIndex: 10,
+                }}
+            >
+                <button
+                    type="button"
+                    disabled={isLoadingDefaultOrigin || isCalculating}
+                    onClick={handleUseDefaultOrigin}
+                    style={{
+                        padding: "12px 18px",
+                        backgroundColor: "#16a34a",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "10px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                    }}
+                >
+                    {isLoadingDefaultOrigin
+                        ? "기본 주소 불러오는 중..."
+                        : "🏠 기본 주소로 출발지 설정"}
                 </button>
             </div>
 
