@@ -1,0 +1,72 @@
+.memberlist {
+    text-align: left;
+}
+
+.memberlist__title {
+    font-size: 14px;
+    margin: 0 0 8px;
+}
+
+.memberlist__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.memberlist__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+}
+
+.memberlist__avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #eee;
+    color: #333;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.memberlist__name {
+    flex: 1;
+    font-size: 14px;
+    text-align: left;
+}
+
+.memberlist__tag {
+    margin-left: 6px;
+    font-size: 11px;
+    font-style: normal;
+    color: #333;
+    background: #e5e5e5;
+    padding: 1px 6px;
+    border-radius: 8px;
+}
+
+.memberlist__tag--host {
+    color: #fff;
+    background: #4f46e5;
+}
+
+.memberlist__ok {
+    color: #2a7;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.memberlist__wait {
+    color: #999;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.memberlist__empty {
+    color: #999;
+    font-size: 13px;
+}

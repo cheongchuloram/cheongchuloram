@@ -6,6 +6,11 @@ const PersonIcon = ({ size = 20, color = "#fff" }) => (
     <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
   </svg>
 );
+// 출발지 설정 여부: hasOrigin이 있으면 그 값, 없으면 좌표가 있는지로 판단
+const hasOrigin = (m) =>
+  typeof m.hasOrigin === "boolean"
+    ? m.hasOrigin
+    : Number.isFinite(m.lat) && Number.isFinite(m.lng);
 
 export default function RoomCard({
   title,
@@ -28,6 +33,9 @@ export default function RoomCard({
           <path d="M5 15V6a2 2 0 0 1 2-2h9" />
         </svg>
       </div>
+      <div className="rc-origin-summary">
+        출발지 설정 {members.filter(hasOrigin).length}/{members.length}
+      </div>   
 
       <ul className="rc-members">
         {members.map((m) => (
@@ -36,7 +44,10 @@ export default function RoomCard({
               <div className="rc-avatar" style={{ background: m.color }}>
                 <PersonIcon />
               </div>
-              <span className="rc-name">{m.name}</span>
+              <span className="rc-name">
+                {m.name ?? m.nickname}
+                {m.isHost && <em className="rc-tag">방장</em>}
+              </span>
               <button
                 className="rc-btn-change"
                 onClick={() => onChangeLocation?.(m.name)}
@@ -45,7 +56,9 @@ export default function RoomCard({
                 {m.me ? "내 위치 변경" : "출발지 설정"}
               </button>
             </div>
-            <div className="rc-addr">{m.address}</div>
+            <div className={hasOrigin(m) ? "rc-addr" : "rc-addr rc-addr--empty"}>
+              {hasOrigin(m) ? m.address : "출발지 미설정"}
+            </div>
           </li>
         ))}
       </ul>
