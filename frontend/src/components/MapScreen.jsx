@@ -3,6 +3,7 @@ import { useState } from "react";
 import MapView from "./MapView";
 import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
+import { getAddressFromCoords } from "../services/kakaoMapService";
 import { findBalancedMeetingPoints } from "../services/transitMeetingService";
 import "./MapScreen.css";
 
@@ -47,26 +48,35 @@ const initialMembers = [
 ];
 
 export default function MapScreen() {
-    // 1. 위치 설정 모달
+    // 위치 설정 모달
     const [isLocationOpen, setIsLocationOpen] = useState(false);
 
-    // 2. 참가자 목록
+    // 참가자 목록
     const [members, setMembers] = useState(initialMembers);
 
-    // 3. 카카오맵 관련 상태
+    // 지도 관련 상태
     const [places, setPlaces] = useState([]);
     const [currentLocation, setCurrentLocation] = useState(null);
     const [selectedPlace, setSelectedPlace] = useState(null);
 
-    // 4. 위치를 수정할 참가자
+    // 수정할 참가자
     const [selectedMemberName, setSelectedMemberName] = useState(null);
 
-    // 5. 대중교통 추천 결과 관련 상태
+    // 대중교통 추천 관련 상태
     const [meetingPoints, setMeetingPoints] = useState([]);
     const [calculationError, setCalculationError] = useState("");
     const [isCalculating, setIsCalculating] = useState(false);
 
-    // 참가자별 출발지 변경 버튼 클릭
+    // 지환이의 지도 직접 위치 지정 기능 복구
+    const [isSelectingLocation, setIsSelectingLocation] = useState(false);
+
+    // 출발지가 변경되면 이전 추천 결과 초기화
+    const resetMeetingPoints = () => {
+        setMeetingPoints([]);
+        setCalculationError("");
+    };
+
+    // 참가자별 출발지 변경 버튼
     const handleChangeLocation = (memberName) => {
         setSelectedMemberName(memberName);
         setIsLocationOpen(true);
@@ -78,56 +88,118 @@ export default function MapScreen() {
         setSelectedMemberName(null);
     };
 
-    // 위치 설정 완료
+    // 위치 설정 모달에서 출발지 확정
     const handleConfirmLocation = (locationData) => {
         if (
             !locationData ||
-            !Number.isFinite(Number(locationData.lat)) ||
-            !Number.isFinite(Number(locationData.lng)) ||
             locationData.lat == null ||
             locationData.lng == null ||
+            !Number.isFinite(Number(locationData.lat)) ||
+            !Number.isFinite(Number(locationData.lng)) ||
             !selectedMemberName
         ) {
             alert("위치를 먼저 선택해주세요.");
             return;
         }
 
+        const lat = Number(locationData.lat);
+        const lng = Number(locationData.lng);
+
         const selectedMember = members.find(
             (member) => member.name === selectedMemberName
         );
 
-        // 선택한 참가자의 출발지 변경
         setMembers((prevMembers) =>
             prevMembers.map((member) =>
                 member.name === selectedMemberName
                     ? {
                         ...member,
                         address: locationData.address || "선택한 위치",
-                        lat: Number(locationData.lat),
-                        lng: Number(locationData.lng),
+                        lat,
+                        lng,
                     }
                     : member
             )
         );
 
-        // 본인의 출발지를 변경한 경우 메인 지도에도 반영
         if (selectedMember?.me) {
-            setCurrentLocation(locationData);
-            setSelectedPlace(locationData);
+            const updatedLocation = {
+                ...locationData,
+                lat,
+                lng,
+            };
+
+            setCurrentLocation(updatedLocation);
+            setSelectedPlace(updatedLocation);
         }
 
-        // 출발지가 바뀌면 이전 추천 결과 초기화
-        setMeetingPoints([]);
-        setCalculationError("");
-
+        resetMeetingPoints();
         handleCloseLocation();
     };
 
-    // 공평한 모임 장소 계산
+    // 지환이 기능: 지도 클릭으로 직접 출발지 지정
+    const handleMapClick = async ({ lat, lng }) => {
+        if (!isSelectingLocation || isCalculating) return;
+
+        if (
+            !Number.isFinite(Number(lat)) ||
+            !Number.isFinite(Number(lng))
+        ) {
+            return;
+        }
+
+        let address = "직접 선택한 위치";
+
+        try {
+            const result = await getAddressFromCoords(lat, lng);
+            if (result) {
+                address = result;
+            }
+        } catch (error) {
+            console.error("주소 변환 실패:", error);
+        }
+
+        const confirmed = window.confirm(
+            `[${address}]\n이 위치를 내 출발지로 설정하시겠습니까?`
+        );
+
+        if (!confirmed) return;
+
+        const clickedLocation = {
+            lat: Number(lat),
+            lng: Number(lng),
+            address,
+        };
+
+        // 지도 위치 업데이트
+        setCurrentLocation(clickedLocation);
+        setSelectedPlace(clickedLocation);
+
+        // 본인의 출발지 정보 변경
+        setMembers((prevMembers) =>
+            prevMembers.map((member) =>
+                member.me
+                    ? {
+                        ...member,
+                        address,
+                        lat: Number(lat),
+                        lng: Number(lng),
+                    }
+                    : member
+            )
+        );
+
+        // 기존 추천 결과 초기화
+        resetMeetingPoints();
+
+        // 위치 지정 모드 해제
+        setIsSelectingLocation(false);
+    };
+
+    // 대중교통 기반 공평한 중간 지점 계산
     const handleCalculate = async () => {
         if (isCalculating) return;
 
-        // 출발지 좌표가 없는 참가자 확인
         const missingMembers = members.filter(
             (member) =>
                 member.lat == null ||
@@ -150,14 +222,12 @@ export default function MapScreen() {
         setMeetingPoints([]);
 
         try {
-            // ODsay 추천 함수 실행
             const results = await findBalancedMeetingPoints(members);
-
-            // 추천 결과 저장
             setMeetingPoints(results);
         } catch (error) {
             setCalculationError(
-                error.message || "대중교통 추천 장소 계산에 실패했습니다."
+                error.message ||
+                "대중교통 추천 장소 계산에 실패했습니다."
             );
         } finally {
             setIsCalculating(false);
@@ -166,15 +236,15 @@ export default function MapScreen() {
 
     return (
         <main className="map-screen">
-            {/* 메인 카카오맵 */}
             <MapView
                 places={places}
                 currentLocation={currentLocation}
                 selectedPlace={selectedPlace}
+                members={members}
                 recommendations={meetingPoints}
+                onMapClick={handleMapClick}
             />
 
-            {/* 상단 버튼 */}
             <div className="top-buttons">
                 <button className="btn-home" type="button">
                     홈 화면으로
@@ -185,7 +255,43 @@ export default function MapScreen() {
                 </button>
             </div>
 
-            {/* 참가자 목록 */}
+            {/* 지도 직접 위치 지정 버튼 */}
+            <div
+                style={{
+                    position: "absolute",
+                    bottom: "30px",
+                    right: "20px",
+                    zIndex: 10,
+                }}
+            >
+                <button
+                    type="button"
+                    disabled={isCalculating}
+                    onClick={() =>
+                        setIsSelectingLocation((prev) => !prev)
+                    }
+                    style={{
+                        padding: "12px 18px",
+                        backgroundColor: isSelectingLocation
+                            ? "#ff4d4f"
+                            : "#4f46e5",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "10px",
+                        fontWeight: "bold",
+                        cursor: isCalculating
+                            ? "not-allowed"
+                            : "pointer",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                        fontSize: "14px",
+                    }}
+                >
+                    {isSelectingLocation
+                        ? "📍 위치 지정 모드 ON (지도 클릭)"
+                        : "🗺️ 지도로 위치 지정하기"}
+                </button>
+            </div>
+
             <RoomCard
                 title="민지 생일파티 🎂"
                 code="123135"
@@ -198,7 +304,6 @@ export default function MapScreen() {
                 onSelectMeetingPoint={setSelectedPlace}
             />
 
-            {/* 위치 설정 모달 */}
             {isLocationOpen && (
                 <LocationModal
                     onClose={handleCloseLocation}
