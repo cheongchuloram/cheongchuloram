@@ -349,22 +349,29 @@ export default function MapScreen() {
                 </button>
             </div>
             {/* 마이페이지 기본 주소를 출발지로 적용하는 버튼 */}
+            {/* 우측 하단 위치 설정 버튼 */}
             <div
                 style={{
                     position: "absolute",
-                    bottom: "85px",
+                    bottom: "30px",
                     right: "20px",
                     zIndex: 10,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "12px",
+                    width: "250px",
                 }}
             >
+                {/* 기본 주소 설정 */}
                 <button
                     type="button"
                     disabled={isLoadingDefaultOrigin || isCalculating}
                     onClick={handleUseDefaultOrigin}
                     style={{
+                        width: "100%",
                         padding: "12px 18px",
                         backgroundColor: "#16a34a",
-                        color: "#ffffff",
+                        color: "#fff",
                         border: "none",
                         borderRadius: "10px",
                         fontWeight: "bold",
@@ -377,37 +384,23 @@ export default function MapScreen() {
                         ? "기본 주소 불러오는 중..."
                         : "🏠 기본 주소로 출발지 설정"}
                 </button>
-            </div>
 
-            {/* 지도 직접 위치 지정 버튼 */}
-            <div
-                style={{
-                    position: "absolute",
-                    bottom: "30px",
-                    right: "20px",
-                    zIndex: 10,
-                }}
-            >
+                {/* 지도 직접 위치 지정 */}
                 <button
                     type="button"
                     disabled={isCalculating}
-                    onClick={() =>
-                        setIsSelectingLocation((prev) => !prev)
-                    }
+                    onClick={() => setIsSelectingLocation((prev) => !prev)}
                     style={{
+                        width: "100%",
                         padding: "12px 18px",
-                        backgroundColor: isSelectingLocation
-                            ? "#ff4d4f"
-                            : "#4f46e5",
+                        backgroundColor: isSelectingLocation ? "#ff4d4f" : "#4f46e5",
                         color: "#fff",
                         border: "none",
                         borderRadius: "10px",
                         fontWeight: "bold",
-                        cursor: isCalculating
-                            ? "not-allowed"
-                            : "pointer",
-                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                        cursor: isCalculating ? "not-allowed" : "pointer",
                         fontSize: "14px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
                     }}
                 >
                     {isSelectingLocation
