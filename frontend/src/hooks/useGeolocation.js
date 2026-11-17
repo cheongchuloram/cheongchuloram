@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-// 기본 위치: 서울시청
+// 지도 초기 중심 표시용. 참여자 출발지로 사용하지 말 것.
 export const DEFAULT_LOCATION = { lat: 37.5665, lng: 126.978 };
 
 const ERROR_MESSAGES = {
@@ -21,7 +21,7 @@ export default function useGeolocation() {
       const fallback = (code) => {
         setError(ERROR_MESSAGES[code] ?? ERROR_MESSAGES[2]);
         setStatus("error");
-        resolve({ ...DEFAULT_LOCATION, isFallback: true });
+        resolve({ ok: false, code, denied: code === 1 });
       };
 
       if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
@@ -36,9 +36,9 @@ export default function useGeolocation() {
         (pos) => {
           setStatus("success");
           resolve({
+            ok: true,
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
-            isFallback: false,
           });
         },
         (err) => fallback(err.code),
