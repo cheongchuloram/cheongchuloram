@@ -27,34 +27,34 @@ import MyPage from "./components/MyPage";
 import MemberList from "./components/MemberList"
 
 export default function App() {
-  //return <MapScreen />; // 기존 지도 화면
-  //return <Signup />;       // 회원가입 화면 테스트
-  //return <MyPage />;
-  return (
-      <MemberList
-          members={[
-            {
-              userId: 1,
-              nickname: "김민지",
-              me: true,
-              isHost: true,
-              lat: 37.642952,
-              lng: 127.105476,
-              color: "#f4a6a6",
-            },
-            {
-              userId: 2,
-              nickname: "박민수",
-              hasOrigin: false,
-              color: "#f6c9a0",
-            },
-            {
-              userId: 3,
-              nickname: "배준한",
-              hasOrigin: true,
-              color: "#f7e27a",
-            },
-          ]}
-      />
-  );
+    return <MapScreen />; // 기존 지도 화면
+    //return <Signup />;       // 회원가입 화면 테스트
+    //return <MyPage />;
+    /*return (
+         <MemberList
+             members={[
+               {
+                 userId: 1,
+                 nickname: "김민지",
+                 me: true,
+                 isHost: true,
+                 lat: 37.642952,
+                 lng: 127.105476,
+                 color: "#f4a6a6",
+               },
+               {
+                 userId: 2,
+                 nickname: "박민수",
+                 hasOrigin: false,
+                 color: "#f6c9a0",
+               },
+               {
+                 userId: 3,
+                 nickname: "배준한",
+                 hasOrigin: true,
+                 color: "#f7e27a",
+               },
+             ]}
+         />
+     );*/
 }
