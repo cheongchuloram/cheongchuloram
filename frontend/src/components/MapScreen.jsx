@@ -348,7 +348,6 @@ export default function MapScreen() {
                     방 나가기
                 </button>
             </div>
-            
             {/* 마이페이지 기본 주소를 출발지로 적용하는 버튼 */}
             <div
                 style={{
