@@ -4,8 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="Test-Merge (11.17.02)">
-      <change beforePath="$PROJECT_DIR$/frontend/src/components/MapScreen.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/MapScreen.jsx" afterDir="false" />
+    <list default="true" id="5aa786ae-0360-4ede-aa66-66ca6930f5cd" name="변경" comment="Test-Merge (11.17.04) - 지도에서 직접 위치 선정 Merge완료">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -45,7 +46,7 @@
     </option>
   </component>
   <component name="Git.Merge.Settings">
-    <option name="BRANCH" value="origin/feature/odsay-uri-platform" />
+    <option name="BRANCH" value="origin/feature/room-departure" />
   </component>
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
@@ -213,6 +214,7 @@
     <MESSAGE value="Merge-10.19.1" />
     <MESSAGE value=".dockerignore 추가" />
     <MESSAGE value="Test-Merge (11.17.02)" />
-    <option name="LAST_COMMIT_MESSAGE" value="Test-Merge (11.17.02)" />
+    <MESSAGE value="Test-Merge (11.17.04) - 지도에서 직접 위치 선정 Merge완료" />
+    <option name="LAST_COMMIT_MESSAGE" value="Test-Merge (11.17.04) - 지도에서 직접 위치 선정 Merge완료" />
   </component>
 </project>
