@@ -1,7 +1,7 @@
 
 
 import { useEffect, useState } from "react";
-import { getEmailVError, getPasswordVError } from "../utils/validation";
+import { getEmailVError, getPasswordVError, validateImageFile } from "../utils/validation";
 import SignupTerms from "./SignupTerms";
 import "./Signup.css";
 
@@ -37,17 +37,14 @@ export default function Signup() {
 
     const [activeTerms, setActiveTerms] = useState(null);
 
-    const handleImageUpload = (e) => {
+    const handleImageUpload = async (e) => {
         const file = e.target.files?.[0];
+        e.target.value = ""; // 같은 파일을 다시 선택해도 onChange가 동작하도록
         if (!file) return;
 
-        if (!["image/jpeg", "image/png"].includes(file.type)) {
-            setMessage("JPG 또는 PNG 이미지만 사용할 수 있습니다.");
-            return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-            setMessage("프로필 사진은 5MB 이하여야 합니다.");
+        const error = await validateImageFile(file);
+        if (error) {
+            setMessage(error);
             return;
         }
 
