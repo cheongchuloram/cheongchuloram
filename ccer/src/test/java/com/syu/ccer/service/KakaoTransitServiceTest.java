@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.syu.ccer.config.RestClientConfig;
@@ -80,7 +81,7 @@ class KakaoTransitServiceTest {
 
 		var recommendations = service.recommendMeetingPoints(request);
 
-		assertThat(recommendations).hasSize(5);
+		assertThat(recommendations).hasSize(3);
 		assertThat(recommendations).allSatisfy(point -> {
 			assertThat(point.averageMinutes()).isEqualTo(33);
 			assertThat(point.timeSpreadMinutes()).isZero();
@@ -110,6 +111,50 @@ class KakaoTransitServiceTest {
 		assertThatThrownBy(() -> service.recommendMeetingPoints(request))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("모든 참가자가 대중교통으로 이동할 수 있는 서울 후보지를 찾지 못했습니다.");
+		server.verify();
+	}
+
+	@Test
+	void excludesOnlyTheCandidateMissingAValidMemberRoute() {
+		RestClient.Builder builder = RestClient.builder().baseUrl("https://dapi.kakao.com");
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		server.expect(ExpectedCount.once(), requestTo(org.hamcrest.Matchers.startsWith(
+					"https://dapi.kakao.com/v2/routing/publictraffic?")))
+				.andRespond(withSuccess(NO_ROUTES_RESPONSE, MediaType.APPLICATION_JSON));
+		server.expect(ExpectedCount.manyTimes(), requestTo(org.hamcrest.Matchers.startsWith(
+					"https://dapi.kakao.com/v2/routing/publictraffic?")))
+				.andRespond(withSuccess(ROUTE_RESPONSE, MediaType.APPLICATION_JSON));
+
+		KakaoTransitService service = new KakaoTransitService(builder.build(), "test-key");
+		TransitMeetingRequest request = new TransitMeetingRequest(List.of(
+				new TransitMeetingRequest.MemberOrigin("A", 37.5, 127.0),
+				new TransitMeetingRequest.MemberOrigin("B", 37.5, 127.0)));
+
+		assertThat(service.recommendMeetingPoints(request)).hasSize(3);
+		server.verify();
+	}
+
+	@Test
+	void reportsWhenKakaoRouteRequestFails() {
+		RestClient.Builder builder = RestClient.builder().baseUrl("https://dapi.kakao.com");
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		server.expect(ExpectedCount.times(2), requestTo(org.hamcrest.Matchers.startsWith(
+					"https://dapi.kakao.com/v2/routing/publictraffic?")))
+				.andRespond(withServerError());
+		java.util.concurrent.atomic.AtomicInteger reservedCalls = new java.util.concurrent.atomic.AtomicInteger();
+		KakaoTransitService service = new KakaoTransitService(
+				builder.build(), "test-key", () -> {
+					reservedCalls.incrementAndGet();
+					return true;
+				});
+		TransitMeetingRequest request = new TransitMeetingRequest(List.of(
+				new TransitMeetingRequest.MemberOrigin("A", 37.5, 127.0),
+				new TransitMeetingRequest.MemberOrigin("B", 37.6, 127.1)));
+
+		assertThatThrownBy(() -> service.recommendMeetingPoints(request))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("카카오 대중교통 경로 조회에 실패했습니다.");
+		assertThat(reservedCalls).hasValue(2);
 		server.verify();
 	}
 
