@@ -1,0 +1,85 @@
+
+.room-join-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #f5f7fb;
+}
+
+.room-join-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 36px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+}
+
+.room-join-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.room-join-header h2 {
+    margin-bottom: 12px;
+    font-size: 25px;
+}
+
+.room-join-header p {
+    color: #666;
+    font-size: 14px;
+}
+
+.room-join-card label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.room-join-card input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 15px;
+    border: 1px solid #d6dce5;
+    border-radius: 10px;
+    font-size: 22px;
+    text-align: center;
+    letter-spacing: 5px;
+}
+
+.room-join-error {
+    margin-top: 12px;
+    color: #e53935;
+    font-size: 13px;
+}
+
+.room-join-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.room-join-buttons button {
+    flex: 1;
+    padding: 14px;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.room-join-buttons button:first-child {
+    background: #e9edf3;
+}
+
+.room-join-buttons button:last-child {
+    background: #3563e9;
+    color: white;
+}
+
+.room-join-buttons button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
