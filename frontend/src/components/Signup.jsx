@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { getEmailVError, getPasswordVError } from "../utils/validation";
+import {
+    getEmailVError,
+    getPasswordVError,
+    validateImageFile
+} from "../utils/validation";
 import SignupTerms from "./SignupTerms";
 import "./Signup.css";
 import LocationModal from "./LocationModal";
@@ -37,25 +41,35 @@ export default function Signup({ onBackToLogin }) {
 
     const [activeTerms, setActiveTerms] = useState(null);
 
-    const handleImageUpload = (e) => {
+
+    const handleImageUpload = async (e) => {
         const file = e.target.files?.[0];
+
+        // 같은 파일을 다시 선택해도 onChange 실행
+        e.target.value = "";
+
         if (!file) return;
 
-        if (!["image/jpeg", "image/png"].includes(file.type)) {
-            setMessage("JPG 또는 PNG 이미지만 사용할 수 있습니다.");
-            return;
-        }
+        try {
+            const error = await validateImageFile(file);
 
-        if (file.size > 5 * 1024 * 1024) {
-            setMessage("프로필 사진은 5MB 이하여야 합니다.");
-            return;
-        }
+            if (error) {
+                setMessage(error);
+                return;
+            }
 
-        setImageFile(file);
-        setImagePreview(URL.createObjectURL(file));
-        setShowProfileModal(false);
-        setMessage("");
+            // 기존 미리보기 이미지 정리
+            setImageFile(file);
+            setImagePreview(URL.createObjectURL(file));
+            setShowProfileModal(false);
+            setMessage("");
+
+        } catch (error) {
+            console.error("프로필 사진 검증 오류:", error);
+            setMessage("프로필 사진을 확인하는 중 오류가 발생했습니다.");
+        }
     };
+
 
     const selectAvatar = (item) => {
         setAvatar(item);
