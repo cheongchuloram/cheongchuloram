@@ -1,0 +1,22 @@
+﻿# Environment variables and credentials
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# IDE and build artifacts
+.gradle/
+**/.gradle/
+.idea/
+.idea-backup/
+build/
+**/build/
+*.zip
+
+# Local logs and temporary files
+*.log
+ccer/boot-error.txt
+ccer/boot-log.txt
+.idea/
+ccer/.env

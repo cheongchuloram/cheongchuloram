@@ -58,3 +58,43 @@ export const getPasswordVError = (password) => {
 
     return "";
 }
+
+export const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+
+export const validateImageFile = async (file) => {
+    if (!file) {
+        return "파일을 선택해주세요.";
+    }
+
+    if (file.size > MAX_AVATAR_SIZE) {
+        return "프로필 사진은 5MB 이하여야 합니다.";
+    }
+
+    // 파일 앞부분을 읽어 실제 이미지 형식 확인
+    const head = new Uint8Array(
+        await file.slice(0, 8).arrayBuffer()
+    );
+
+    // JPEG 시그니처 확인
+    const isJpeg =
+        head[0] === 0xff &&
+        head[1] === 0xd8 &&
+        head[2] === 0xff;
+
+    // PNG 시그니처 확인
+    const isPng =
+        head[0] === 0x89 &&
+        head[1] === 0x50 &&
+        head[2] === 0x4e &&
+        head[3] === 0x47 &&
+        head[4] === 0x0d &&
+        head[5] === 0x0a &&
+        head[6] === 0x1a &&
+        head[7] === 0x0a;
+
+    if (!isJpeg && !isPng) {
+        return "JPG 또는 PNG 이미지만 사용할 수 있습니다.";
+    }
+
+    return "";
+};

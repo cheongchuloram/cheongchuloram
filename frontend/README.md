@@ -31,15 +31,11 @@ Both functions return promises and reject with an error if the SDK, key, coordin
 
 ## Balanced public-transit meeting points
 
-The room's **공평한 장소 계산하기** action requests ODsay transit routes from the browser and ranks nearby candidate stations in Seoul by the difference between the longest and shortest member travel time, then by average travel time. Set the ODsay **URI-platform** key in `frontend/.env.local`:
+The room's **공평한 장소 계산하기** action requests transit routes from the Spring Boot backend, which calls Kakao's public-transit routing REST API and ranks nearby candidate stations in Seoul by the difference between the longest and shortest member travel time, then by average travel time. Set the Kakao **REST API key** in the backend environment as `KAKAO_REST_API_KEY`; do not put it in a `VITE_` variable or expose it in the frontend. The backend reads it from `kakao.maps.rest-api-key` in `application.properties`.
 
-```text
-VITE_ODSAY_API_KEY=your_odsay_uri_platform_key
-```
+For local development, the Vite `/api` proxy forwards requests to `http://localhost:8080`. `ccer/run-local.ps1` loads backend environment variables from `ccer/.env`, so make `KAKAO_REST_API_KEY` available there when using that script. Keep the REST key out of source control. If the deployed frontend and backend use separate origins, set `VITE_API_URL` to the backend base URL in the frontend deployment environment. Restart the backend after changing `KAKAO_REST_API_KEY`, and restart/rebuild the frontend after changing `VITE_API_URL`.
 
-Register and restrict the exact local development and deployed frontend origins in the ODsay application settings. URI-platform keys are included in browser requests and are visible to users; never use a server-platform key here. Do not commit `.env.local`. After changing environment variables, restart the Vite dev server or rebuild/redeploy the frontend.
-
-Each participant must register an origin using the location button before calculating. Do not use a fallback/default coordinate as a participant origin. ODsay usage limits apply because each calculation requests routes for members and candidate stations.
+Each participant must register an origin using the location button before calculating. Do not use a fallback/default coordinate as a participant origin. Kakao Maps public-transit API quotas and additional-use charges apply because each calculation requests routes for members and candidate stations.
 
 ## Expanding the Oxlint configuration
 

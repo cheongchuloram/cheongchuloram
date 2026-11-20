@@ -1,0 +1,151 @@
+.ml-wrap {
+    width: 100%;
+    max-width: 360px;
+    padding: 16px;
+    border-radius: 16px;
+    background: #f8f9fc;
+    color: #222;
+    text-align: left;
+}
+
+    .ml-wrap * {
+        box-sizing: border-box;
+    }
+
+    .ml-wrap, .ml-wrap button {
+        font-family: inherit;
+    }
+
+.ml-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.ml-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: #222;
+}
+
+.ml-count {
+    margin-left: 2px;
+    color: #4a63e0;
+}
+
+.ml-summary {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e8ecfd;
+    color: #4a63e0;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ml-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ml-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2e5ee;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.ml-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #d9d9d9;
+}
+
+.ml-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.ml-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ml-name {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    color: #222;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ml-addr {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 12px;
+    color: #555;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ml-addr--empty {
+    color: #9aa0b4;
+}
+
+.ml-tag {
+    flex-shrink: 0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ml-tag--me {
+    background: #e8ecfd;
+    color: #4a63e0;
+}
+
+.ml-tag--host {
+    background: #4a63e0;
+    color: #fff;
+}
+
+.ml-status {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ml-status--ok {
+    background: #e6f6ed;
+    color: #1f8f55;
+}
+
+.ml-status--wait {
+    background: #f1f3f8;
+    color: #9aa0b4;
+}
+
+.ml-empty {
+    margin: 0;
+    padding: 16px 0;
+    color: #9aa0b4;
+    font-size: 13px;
+    text-align: center;
+}

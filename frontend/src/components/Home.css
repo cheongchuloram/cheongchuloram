@@ -1,0 +1,269 @@
+
+.oj-home {
+    min-height: 100vh;
+    background: #f8f9fc;
+    color: #303030;
+    font-family: "Pretendard", "Noto Sans KR", Arial, sans-serif;
+    padding: 30px 24px 60px;
+    box-sizing: border-box;
+}
+
+.oj-home * {
+    box-sizing: border-box;
+}
+
+.oj-home-nav {
+    display: flex;
+    justify-content: center;
+    margin: 0 auto 30px;
+    max-width: 520px;
+}
+
+.oj-home-tab {
+    width: 170px;
+    height: 40px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #222;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.oj-home-tab.active {
+    border-bottom-color: #4c63e6;
+}
+
+.oj-home-layout {
+    width: 100%;
+    max-width: 670px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+}
+
+.oj-home-layout h2 {
+    margin: 0 0 34px;
+    color: #3d54bf;
+    font-size: 23px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.oj-home-left {
+    padding-right: 40px;
+    border-right: 1px solid #e2e4ea;
+}
+
+.oj-home-right {
+    min-width: 0;
+}
+
+.oj-home-join label,
+.oj-home-create label {
+    display: block;
+    margin-bottom: 9px;
+    font-size: 13px;
+}
+
+.oj-code-inputs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 26px;
+}
+
+.oj-code-inputs input {
+    width: 100%;
+    min-width: 0;
+    height: 45px;
+    padding: 0;
+    text-align: center;
+    background: white;
+    border: 1px solid #e6e6e6;
+    border-radius: 10px;
+    font-size: 24px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+}
+
+.oj-code-inputs input:focus {
+    border-color: #87a5ff;
+    outline: 1px solid #87a5ff;
+}
+
+.oj-home-primary {
+    width: 100%;
+    height: 37px;
+    border: none;
+    border-radius: 10px;
+    background: #4c63e6;
+    color: white;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.oj-home-primary:hover:not(:disabled) {
+    background: #3952d0;
+}
+
+.oj-home-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.oj-home-separator {
+    height: 1px;
+    background: #e4e5e9;
+    margin: 11px 0 26px;
+}
+
+.oj-home-create h2 {
+    margin-bottom: 26px;
+}
+
+.oj-required {
+    color: #e57373;
+}
+
+.oj-home-create > input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    background: #fff;
+    border: 1px solid #e6e6e6;
+    border-radius: 10px;
+    outline-color: #87a5ff;
+    margin-bottom: 20px;
+}
+
+.oj-home-create > input::placeholder {
+    color: #aaa;
+}
+
+.oj-recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 0 6px 8px 0;
+}
+
+.oj-recent-card {
+    background: #fff;
+    border: 1px solid #ececec;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.11);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.oj-recent-details {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+.oj-recent-details strong {
+    font-size: 16px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oj-recent-details span {
+    font-size: 10px;
+    color: #888;
+    white-space: nowrap;
+}
+
+.oj-recent-empty {
+    padding: 35px 14px;
+    background: #fff;
+    border: 1px solid #ececec;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.oj-recent-empty p {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.oj-recent-empty span {
+    display: block;
+    color: #888;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.oj-home-message {
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 16px;
+}
+
+.oj-home-message.error {
+    color: #d93636;
+}
+
+.oj-home-message.info {
+    color: #3d54bf;
+}
+
+@media (max-width: 650px) {
+    .oj-home {
+        padding: 20px 18px 40px;
+    }
+
+    .oj-home-layout {
+        max-width: 400px;
+        grid-template-columns: 1fr;
+        gap: 36px;
+    }
+
+    .oj-home-left {
+        padding-right: 0;
+        border-right: none;
+        padding-bottom: 28px;
+        border-bottom: 1px solid #e2e4ea;
+    }
+
+    .oj-home-layout h2 {
+        margin-bottom: 26px;
+    }
+
+    .oj-recent-list {
+        max-height: 400px;
+    }
+}
+
+.oj-home {
+    color: #222222;
+}
+
+.oj-home h2,
+.oj-home label,
+.oj-home p,
+.oj-home span,
+.oj-home strong,
+.oj-home-tab {
+    color: #222222;
+}
+
+.oj-home input {
+    color: #222222;
+    background-color: #ffffff;
+}
+
+.oj-home input::placeholder {
+    color: #888888;
+}
+
+.oj-home-primary {
+    color: #ffffff;
+}
