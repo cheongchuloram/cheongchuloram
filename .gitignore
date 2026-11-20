@@ -18,3 +18,5 @@ build/
 *.log
 ccer/boot-error.txt
 ccer/boot-log.txt
+.idea/
+ccer/.env
