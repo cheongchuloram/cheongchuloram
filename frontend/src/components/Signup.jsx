@@ -1,13 +1,13 @@
-
-
 import { useEffect, useState } from "react";
 import { getEmailVError, getPasswordVError } from "../utils/validation";
 import SignupTerms from "./SignupTerms";
 import "./Signup.css";
+import LocationModal from "./LocationModal";
+import { validateSeoulLocation } from "../utils/seoulRange";
 
 const DEFAULT_AVATARS = ["👤", "🐱", "🐶", "🐰", "🐻", "🐼", "🦊"];
 
-export default function Signup() {
+export default function Signup({ onBackToLogin }) {
     const [step, setStep] = useState(1);
     const [showProfileModal, setShowProfileModal] = useState(false);
 
@@ -25,7 +25,7 @@ export default function Signup() {
     const [imageFile, setImageFile] = useState(null);
     const [address, setAddress] = useState("");
     const [coords, setCoords] = useState(null);
-
+    const [showLocationModal, setShowLocationModal] = useState(false);
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
 
@@ -136,41 +136,103 @@ export default function Signup() {
             { timeout: 5000, enableHighAccuracy: true }
         );
     };
+    const handleLocationConfirm = async (location) => {
+        const { lat, lng, address } = location;
 
-    const handleComplete = () => {
-        if (!address.trim()) {
-            setMessage("기본 위치를 입력하거나 현재 위치를 가져와주세요.");
+        try {
+            const check = await validateSeoulLocation({ lat, lng });
+
+            if (!check.ok) {
+                setMessage(check.message || "서울특별시 내 위치를 선택해주세요.");
+                return;
+            }
+
+            setCoords({
+                latitude: lat,
+                longitude: lng
+            });
+
+            setAddress(address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+
+            setMessage("위치가 정상적으로 선택되었습니다.");
+            setShowLocationModal(false);
+
+        } catch (error) {
+            console.error("위치 검증 오류:", error);
+            setMessage("위치 검증 중 오류가 발생했습니다.");
+        }
+    };
+
+
+    const handleComplete = async () => {
+        // 회원가입 정보 최종 검증
+        const validationError = validateProfile();
+
+        if (validationError) {
+            setMessage(validationError);
             return;
         }
 
-        if (!coords) {
-            setMessage("주소를 좌표로 변환하는 카카오맵 API 연동이 필요합니다.");
+        // 기본 위치 검증
+        if (!address.trim() || !coords) {
+            setMessage("기본 위치를 먼저 설정해주세요.");
             return;
         }
 
-        // 실제 API 연결 시 이 데이터를 백엔드에 전송해야 합니다.
-        // imageFile은 JSON이 아닌 FormData 또는 별도 업로드 API로 처리합니다.
-        const signupData = {
-            nickname: nickname.trim(),
-            email: email.trim(),
-            password,
-            defaultAddress: address,
-            defaultLatitude: coords.latitude,
-            defaultLongitude: coords.longitude,
-            termsAgreed: terms,
-            privacyAgreed: privacy,
-            marketingAgreed: marketing,
-            avatar,
-        };
+        if (loading) return;
 
-        // API 미연동 상태이므로 데이터 저장이나 가입 성공으로 처리하지 않습니다.
-        console.log("회원가입 UI 검증 완료", {
-            ...signupData,
-            password: "[REDACTED]",
-            imageSelected: Boolean(imageFile),
-        });
+        setLoading(true);
+        setMessage("");
 
-        setMessage("입력 검증 완료! 실제 회원가입을 위해 백엔드 API 연동이 필요합니다.");
+        try {
+            const API_URL =
+                (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+            const response = await fetch(`${API_URL}/api/auth/signup`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password: password,
+                }),
+            });
+
+            if (!response.ok) {
+                if (response.status === 400) {
+                    throw new Error("이메일 또는 비밀번호 형식을 확인해주세요.");
+                }
+
+                if (response.status === 429) {
+                    throw new Error("회원가입 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+                }
+
+                throw new Error("회원가입 요청에 실패했습니다.");
+            }
+
+            const result = await response.json();
+
+            setMessage(
+                result.message ||
+                "회원가입 요청이 접수되었습니다. 이메일 인증을 확인해주세요."
+            );
+
+            // 회원가입 요청 성공 후 안내
+            window.alert(
+                "회원가입 요청이 접수되었습니다.\n" +
+                "이메일 인증이 필요한 경우 메일을 확인한 후 로그인해주세요."
+            );
+
+            onBackToLogin?.();
+
+        } catch (error) {
+            console.error("회원가입 요청 실패:", error.message);
+            setMessage(error.message || "회원가입 중 오류가 발생했습니다.");
+
+        } finally {
+            setLoading(false);
+        }
     };
 
     const Avatar = ({ size = "large" }) => (
@@ -195,7 +257,7 @@ export default function Signup() {
                                 setStep(1);
                                 setMessage("");
                             } else {
-                                setMessage("로그인 화면 연결이 필요합니다.");
+                                onBackToLogin?.();
                             }
                         }}
                         aria-label="뒤로 가기"
@@ -375,19 +437,18 @@ export default function Signup() {
                         <button
                             type="button"
                             className="oj-secondary-button"
-                            onClick={handleCurrentLocation}
-                            disabled={loading}
+                            onClick={() => setShowLocationModal(true)}
                         >
-                            {loading ? "위치 확인 중..." : "◎ 현재 위치 가져오기"}
+                            ◎ 현재 위치 설정하기
                         </button>
 
-                        <div className="oj-map-placeholder">
-                            <div className="oj-map-grid" />
-                            <span className="oj-map-pin">📍</span>
-                            <p>
-                                지도 미리보기
-                                <small>카카오맵 컴포넌트 연동 예정</small>
-                            </p>
+                        <div className="oj-signup-location-picker">
+                            {coords && (
+                                <div className="oj-selected-location">
+                                    <strong>선택된 위치</strong>
+                                    <p>{address}</p>
+                                </div>
+                            )}
                         </div>
 
                         {message && (
@@ -398,8 +459,9 @@ export default function Signup() {
                             type="button"
                             className="oj-primary-button"
                             onClick={handleComplete}
+                            disabled={loading}
                         >
-                            이 위치로 설정 완료하기
+                            {loading ? "회원가입 처리 중..." : "이 위치로 설정 완료하기"}
                         </button>
                     </div>
                 )}
@@ -461,6 +523,14 @@ export default function Signup() {
                 <SignupTerms
                     type={activeTerms}
                     onClose={() => setActiveTerms(null)}
+                />
+            )}
+
+            {/* 회원가입 위치 설정용 카카오맵 모달 */}
+            {showLocationModal && (
+                <LocationModal
+                    onClose={() => setShowLocationModal(false)}
+                    onConfirm={handleLocationConfirm}
                 />
             )}
         </div>

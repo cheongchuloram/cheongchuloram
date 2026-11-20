@@ -1,111 +1,100 @@
 
 import { useState } from "react";
 
-import MapScreen from "./components/MapScreen";
+import Login from "./components/Login";
 import Signup from "./components/Signup";
+import Home from "./components/Home";
 import MyPage from "./components/MyPage";
 import MemberList from "./components/MemberList";
 import RoomCreate from "./components/RoomCreate";
-import Home from "./components/Home";
+import MapScreen from "./components/MapScreen";
 
-// 처음 실행할 화면 선택
-const TEST_SCREEN = "signup";
+const TEST_SCREEN = "login";
 
 export default function App() {
     const [screen, setScreen] = useState(TEST_SCREEN);
     const [roomInfo, setRoomInfo] = useState(null);
 
-    // 방 생성 성공
-    const handleRoomCreateSuccess = (room) => {
-        console.log("생성된 방:", room);
+    // 실제 로그인 사용자 정보
+    const [user, setUser] = useState(null);
+    const [accessToken, setAccessToken] = useState(null);
 
+    // 로그인 성공
+    const handleLoginSuccess = (loginData) => {
+        setUser({
+            email: loginData.email,
+        });
+
+        setAccessToken(loginData.accessToken);
+        setScreen("home");
+    };
+
+    // 방 생성 또는 참여 성공
+    const handleRoomEnter = (room) => {
         setRoomInfo(room);
         setScreen("map");
     };
 
-    // 방 생성 취소
-    const handleCancel = () => {
-        setScreen("map");
+    // 로그아웃
+    const handleLogout = () => {
+        setUser(null);
+        setAccessToken(null);
+        setRoomInfo(null);
+        setScreen("login");
     };
 
     switch (screen) {
+        case "login":
+            return (
+                <Login
+                    onLoginSuccess={handleLoginSuccess}
+                    onSignup={() => setScreen("signup")}
+                />
+            );
+
         case "signup":
-            return <Signup />;
+            return (
+                <Signup
+                    onBackToLogin={() => setScreen("login")}
+                />
+            );
+
+        case "home":
+            return (
+                <Home
+                    accessToken={accessToken}
+                    recentRooms={[]}
+                    onEnterRoom={handleRoomEnter}
+                    onMyPage={() => setScreen("mypage")}
+                />
+            );
 
         case "mypage":
             return <MyPage />;
 
         case "members":
-            return (
-                <MemberList
-                    members={[
-                        {
-                            userId: 1,
-                            nickname: "김민지",
-                            me: true,
-                            isHost: true,
-                            lat: 37.642952,
-                            lng: 127.105476,
-                            color: "#f4a6a6",
-                            hasOrigin: true,
-                        },
-                        {
-                            userId: 2,
-                            nickname: "박민수",
-                            isHost: false,
-                            color: "#f6c9a0",
-                            hasOrigin: false,
-                        },
-                        {
-                            userId: 3,
-                            nickname: "배준한",
-                            isHost: false,
-                            color: "#f7e27a",
-                            hasOrigin: true,
-                        },
-                    ]}
-                />
-            );
+            return <MemberList members={[]} />;
 
         case "room":
             return (
                 <RoomCreate
-                    onCreateSuccess={handleRoomCreateSuccess}
-                    onCancel={handleCancel}
+                    onCreateSuccess={handleRoomEnter}
+                    onCancel={() => setScreen("home")}
                 />
             );
 
         case "map":
-            return <MapScreen roomInfo={roomInfo} />;
+            return (
+                <MapScreen
+                    roomInfo={roomInfo}
+                    accessToken={accessToken}
+                />
+            );
 
         default:
-            return <MapScreen />;
-
-        case "home":
             return (
-                <Home
-                    recentRooms={[
-                        {
-                            roomId: 1,
-                            roomCode: "123456",
-                            title: "친구들과 저녁 약속",
-                        },
-                        {
-                            roomId: 2,
-                            roomCode: "654321",
-                            title: "대학교 팀 프로젝트",
-                        },
-                        {
-                            roomId: 3,
-                            roomCode: "987654",
-                            title: "주말 모임",
-                        },
-                    ]}
-                    onEnterRoom={(room) => {
-                        setRoomInfo(room);
-                        setScreen("map");
-                    }}
-                    onMyPage={() => setScreen("mypage")}
+                <Login
+                    onLoginSuccess={handleLoginSuccess}
                 />
             );
     }
