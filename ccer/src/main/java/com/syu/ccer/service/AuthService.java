@@ -1,4 +1,3 @@
-
 package com.syu.ccer.service;
 
 import com.syu.ccer.dto.SignupRequest;
@@ -15,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
 
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
@@ -59,7 +59,26 @@ public class AuthService {
 
         } catch (RestClientResponseException e) {
 
-            if (e.getStatusCode().value() == 429) {
+            int status = e.getStatusCode().value();
+            System.out.println("=== Supabase 회원가입 진단 ===");
+            System.out.println("Supabase HTTP 상태: " + status);
+            System.out.println("Supabase 응답 본문: " + e.getResponseBodyAsString());
+
+            if (status == 401 || status == 403) {
+                throw new ResponseStatusException(
+                        UNAUTHORIZED,
+                        "Supabase 인증 키 설정을 확인해주세요."
+                );
+            }
+
+            if (status == 400 || status == 409 || status == 422) {
+                throw new ResponseStatusException(
+                        BAD_REQUEST,
+                        "회원가입 입력값 또는 계정 상태를 확인해주세요."
+                );
+            }
+
+            if (status == 429) {
                 throw new ResponseStatusException(
                         TOO_MANY_REQUESTS,
                         "요청이 너무 많습니다. 잠시 후 다시 시도해주세요."

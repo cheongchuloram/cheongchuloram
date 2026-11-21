@@ -13,6 +13,8 @@ import java.util.UUID;
 public interface RoomMemberRepository
         extends JpaRepository<RoomMember, Long> {
 
+    void deleteByRoomIdAndUserId(Long roomId, UUID userId);
+
     boolean existsByRoomIdAndUserId(
             Long roomId, UUID userId
     );

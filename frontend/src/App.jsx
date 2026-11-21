@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import Login from "./components/Login";
 import Signup from "./components/Signup";
@@ -9,37 +8,95 @@ import MemberList from "./components/MemberList";
 import RoomCreate from "./components/RoomCreate";
 import MapScreen from "./components/MapScreen";
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const ROOM_TITLES_KEY = "ccer_room_titles";
 const TEST_SCREEN = "login";
+
+function readRoomTitles() {
+    try {
+        return JSON.parse(localStorage.getItem(ROOM_TITLES_KEY) || "{}");
+    } catch {
+        return {};
+    }
+}
+
+function saveRoomTitle(code, title) {
+    if (!code || !title) return;
+    try {
+        const current = readRoomTitles();
+        current[code] = title;
+        localStorage.setItem(ROOM_TITLES_KEY, JSON.stringify(current));
+    } catch {
+        // ignore storage errors
+    }
+}
 
 export default function App() {
     const [screen, setScreen] = useState(TEST_SCREEN);
     const [roomInfo, setRoomInfo] = useState(null);
+    const [recentRooms, setRecentRooms] = useState([]);
 
-    // 실제 로그인 사용자 정보
     const [user, setUser] = useState(null);
     const [accessToken, setAccessToken] = useState(null);
 
-    // 로그인 성공
+    const fetchMyRooms = useCallback(async (token) => {
+        if (!token) {
+            setRecentRooms([]);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms/my`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+            const titles = readRoomTitles();
+            const list = Array.isArray(data)
+                ? data.map((item) => ({
+                    roomId: item.roomId,
+                    roomCode: item.roomCode,
+                    title: item.title || titles[item.roomCode] || `모임방 (${item.roomCode})`,
+                }))
+                : [];
+            setRecentRooms(list);
+        } catch (error) {
+            console.error("내 참여 방 목록 조회 실패:", error);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (screen === "home" && accessToken) {
+            fetchMyRooms(accessToken);
+        }
+    }, [screen, accessToken, fetchMyRooms]);
+
     const handleLoginSuccess = (loginData) => {
         setUser({
             email: loginData.email,
         });
-
         setAccessToken(loginData.accessToken);
         setScreen("home");
     };
 
-    // 방 생성 또는 참여 성공
     const handleRoomEnter = (room) => {
+        if (room?.code && room?.title) {
+            saveRoomTitle(room.code, room.title);
+        }
         setRoomInfo(room);
         setScreen("map");
     };
 
-    // 로그아웃
     const handleLogout = () => {
         setUser(null);
         setAccessToken(null);
         setRoomInfo(null);
+        setRecentRooms([]);
         setScreen("login");
     };
 
@@ -63,14 +120,14 @@ export default function App() {
             return (
                 <Home
                     accessToken={accessToken}
-                    recentRooms={[]}
+                    recentRooms={recentRooms}
                     onEnterRoom={handleRoomEnter}
                     onMyPage={() => setScreen("mypage")}
                 />
             );
 
         case "mypage":
-            return <MyPage />;
+            return <MyPage onBack={() => setScreen("home")} />;
 
         case "members":
             return <MemberList members={[]} />;
@@ -88,6 +145,19 @@ export default function App() {
                 <MapScreen
                     roomInfo={roomInfo}
                     accessToken={accessToken}
+                    onHome={() => setScreen("home")}
+                    onExitRoom={(exitedCode) => {
+                        setRoomInfo(null);
+                        if (exitedCode) {
+                            setRecentRooms((prev) =>
+                                prev.filter((r) => r.roomCode !== exitedCode)
+                            );
+                        }
+                        setScreen("home");
+                        if (accessToken) {
+                            fetchMyRooms(accessToken);
+                        }
+                    }}
                 />
             );
 

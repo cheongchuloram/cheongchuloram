@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import "./Home.css";
 
@@ -41,15 +40,12 @@ export default function Home({
         setMessage("");
 
         try {
-            const response = await fetch(
-                `${API_URL}/api/rooms/${code}/join`,
-                {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                }
-            );
+            const response = await fetch(`${API_URL}/api/rooms/${code}/join`, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
 
             if (!response.ok) {
                 if (response.status === 400) {
@@ -115,9 +111,26 @@ export default function Home({
                 throw new Error("방 코드를 확인할 수 없습니다.");
             }
 
-            // 현재 백엔드는 방 제목을 저장하지 않음.
-            // 로그인 연동 후 생성자를 room_members에 등록해야 함.
+            let roomId = null;
+            if (accessToken) {
+                const joinResponse = await fetch(
+                    `${API_URL}/api/rooms/${result.roomCode}/join`,
+                    {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${accessToken}`,
+                        },
+                    }
+                );
+
+                if (joinResponse.ok) {
+                    const joinResult = await joinResponse.json();
+                    roomId = joinResult.roomId ?? null;
+                }
+            }
+
             onEnterRoom?.({
+                roomId,
                 code: result.roomCode,
                 title,
                 created: true,
@@ -166,9 +179,7 @@ export default function Home({
             .slice(0, 6);
 
         setInviteCode(pasted);
-        document.getElementById(
-            `oj-code-${Math.min(pasted.length, 5)}`
-        )?.focus();
+        document.getElementById(`oj-code-${Math.min(pasted.length, 5)}`)?.focus();
     };
 
     return (
@@ -258,10 +269,7 @@ export default function Home({
                     </section>
 
                     {message && (
-                        <p
-                            className={`oj-home-message ${messageType}`}
-                            role="status"
-                        >
+                        <p className={`oj-home-message ${messageType}`} role="status">
                             {message}
                         </p>
                     )}
@@ -275,9 +283,9 @@ export default function Home({
                             <div className="oj-recent-empty">
                                 <p>아직 참여한 모임방이 없습니다.</p>
                                 <span>
-                  로그인 및 최근 참여 방 조회 API 연동 후
-                  이곳에 목록이 표시됩니다.
-                </span>
+                                    로그인 및 최근 참여 방 조회 API 연동 후
+                                    이곳에 목록이 표시됩니다.
+                                </span>
                             </div>
                         ) : (
                             recentRooms.map((room) => (
