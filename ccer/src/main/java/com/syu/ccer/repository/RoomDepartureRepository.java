@@ -1,4 +1,3 @@
-
 package com.syu.ccer.repository;
 
 import com.syu.ccer.entity.RoomDepartureLocation;
@@ -25,4 +24,10 @@ public interface RoomDepartureRepository
             Long roomId,
             UUID userId
     );
+
+    // 방 나가기: 해당 사용자의 출발 위치 삭제
+    void deleteByRoomIdAndUserId(Long roomId, UUID userId);
+
+    // 빈 방 정리: 방의 모든 출발 위치 삭제
+    void deleteByRoomId(Long roomId);
 }

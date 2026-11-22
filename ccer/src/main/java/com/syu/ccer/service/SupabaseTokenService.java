@@ -1,4 +1,3 @@
-
 package com.syu.ccer.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -31,8 +30,7 @@ public class SupabaseTokenService {
 
     public UUID getUserId(String authorization) {
 
-        if (authorization == null ||
-                !authorization.startsWith("Bearer ")) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "로그인이 필요합니다."
@@ -56,8 +54,7 @@ public class SupabaseTokenService {
                     .retrieve()
                     .body(Map.class);
 
-            if (user == null ||
-                    !(user.get("id") instanceof String id)) {
+            if (user == null || !(user.get("id") instanceof String id)) {
                 throw new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
                         "사용자 정보를 확인할 수 없습니다."
@@ -66,14 +63,14 @@ public class SupabaseTokenService {
 
             return UUID.fromString(id);
 
-
-        } catch (RestClientResponseException e) {
-
-            int status = e.getStatusCode().value();
-
-            System.out.println(
-                    "Supabase 인증 응답 상태: " + status
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "유효하지 않은 사용자 ID 형식입니다."
             );
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            System.out.println("Supabase 인증 응답 상태: " + status);
 
             if (status == 401 || status == 403) {
                 throw new ResponseStatusException(
@@ -86,6 +83,12 @@ public class SupabaseTokenService {
                     HttpStatus.BAD_GATEWAY,
                     "Supabase 인증 요청에 실패했습니다."
             );
+        } catch (RestClientException e) {
+            System.out.println("Supabase 인증 통신 오류: " + e.getMessage());
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Supabase 인증 서버에 연결할 수 없습니다."
+            );
         }
     }
-    }
+}

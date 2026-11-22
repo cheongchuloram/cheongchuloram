@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import MapView from "./MapView";
 import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
+import AppointmentModal from "./AppointmentModal";
 import { getAddressFromCoords } from "../services/kakaoMapService";
 import { findBalancedMeetingPoints } from "../services/transitMeetingService";
 import { validateSeoulLocation } from "../utils/seoulRange";
 import { resolveDefaultAddressOrigin } from "../services/originService";
 import "./MapScreen.css";
 
-const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/\$/, "");
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const MEMBER_COLORS = ["#f4a6a6", "#f6c9a0", "#f7e27a", "#b5e08a", "#7fdce3"];
 
 function mapMembersFromApi(list) {
@@ -54,6 +55,9 @@ export default function MapScreen({ roomInfo, accessToken, onHome, onExitRoom })
     const [isLoadingDefaultOrigin, setIsLoadingDefaultOrigin] = useState(false);
     const [isLeavingRoom, setIsLeavingRoom] = useState(false);
 
+    const [appointments, setAppointments] = useState([]);
+    const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
+
     const roomCode = roomInfo?.code || roomInfo?.roomCode || "";
     const roomTitle = roomInfo?.title || (roomCode ? `모임방 (${roomCode})` : "모임방");
 
@@ -94,9 +98,33 @@ export default function MapScreen({ roomInfo, accessToken, onHome, onExitRoom })
         }
     }, [roomCode, accessToken]);
 
+    const loadAppointments = useCallback(async () => {
+        if (!roomCode || !accessToken) {
+            setAppointments([]);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms/${roomCode}/appointments`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+            setAppointments(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error("약속 목록 조회 오류:", error);
+        }
+    }, [roomCode, accessToken]);
+
     useEffect(() => {
         loadRoomMembers();
-    }, [loadRoomMembers]);
+        loadAppointments();
+    }, [loadRoomMembers, loadAppointments]);
 
     const saveMyDepartureToServer = async ({ lat, lng, address }) => {
         if (!roomCode || !accessToken) return;
@@ -423,6 +451,25 @@ export default function MapScreen({ roomInfo, accessToken, onHome, onExitRoom })
             >
                 <button
                     type="button"
+                    onClick={() => setIsAppointmentModalOpen(true)}
+                    style={{
+                        width: "100%",
+                        padding: "12px 18px",
+                        backgroundColor: "#0f172a",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "10px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                    }}
+                >
+                    📅 약속 생성·확인 ({appointments.length})
+                </button>
+
+                <button
+                    type="button"
                     disabled={isLoadingDefaultOrigin || isCalculating}
                     onClick={handleUseDefaultOrigin}
                     style={{
@@ -485,6 +532,20 @@ export default function MapScreen({ roomInfo, accessToken, onHome, onExitRoom })
                     setPlaces={setPlaces}
                 />
             )}
+
+            <AppointmentModal
+                isOpen={isAppointmentModalOpen}
+                onClose={() => setIsAppointmentModalOpen(false)}
+                roomCode={roomCode}
+                roomTitle={roomTitle}
+                accessToken={accessToken}
+                meetingPoints={meetingPoints}
+                selectedPlace={selectedPlace}
+                appointments={appointments}
+                onAppointmentCreated={(created) => {
+                    setAppointments((prev) => [...prev, created]);
+                }}
+            />
         </main>
     );
 }

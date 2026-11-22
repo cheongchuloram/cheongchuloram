@@ -1,0 +1,2993 @@
+﻿=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\CcerApplication.java ===
+package com.syu.ccer;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class CcerApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(CcerApplication.class, args);
+	}
+
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\config\RestClientConfig.java ===
+package com.syu.ccer.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
+
+@Configuration
+public class RestClientConfig {
+
+	@Bean
+	RestClient.Builder restClientBuilder() {
+		return RestClient.builder();
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\config\WebConfig.java ===
+package com.syu.ccer.config;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/**") // 紐⑤뱺 寃쎈줈?????
+                .allowedOrigins("http://localhost:3000", "http://localhost:5173", "https://cheongchuloram-qerw.vercel.app" ) // ?꾨줎?몄뿏??濡쒖뺄 二쇱냼 ?덉슜 (React, Vite ??
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS") // ?덉슜??HTTP Method
+                .allowedHeaders("*") // ?덉슜???ㅻ뜑
+                .allowCredentials(true); // 荑좏궎/?몄쬆 ?뺣낫 ?덉슜 ?щ?
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\AppointmentController.java ===
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.AppointmentResponse;
+import com.syu.ccer.dto.CreateAppointmentRequest;
+import com.syu.ccer.service.AppointmentService;
+import com.syu.ccer.service.SupabaseTokenService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/rooms/{roomCode}/appointments")
+public class AppointmentController {
+
+    private final AppointmentService appointmentService;
+    private final SupabaseTokenService tokenService;
+
+    public AppointmentController(
+            AppointmentService appointmentService,
+            SupabaseTokenService tokenService
+    ) {
+        this.appointmentService = appointmentService;
+        this.tokenService = tokenService;
+    }
+
+    @PostMapping
+    public ResponseEntity<AppointmentResponse> createAppointment(
+            @PathVariable String roomCode,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody CreateAppointmentRequest request
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+        AppointmentResponse created = appointmentService.createAppointment(roomCode, userId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<AppointmentResponse>> getAppointments(
+            @PathVariable String roomCode,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+        return ResponseEntity.ok(appointmentService.getAppointments(roomCode, userId));
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\AuthController.java ===
+
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.SignupRequest;
+import com.syu.ccer.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import com.syu.ccer.dto.LoginRequest;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/signup")
+    public ResponseEntity<Map<String, String>> signup(
+            @Valid @RequestBody SignupRequest request
+    ) {
+        return ResponseEntity.ok(authService.signup(request));
+    }
+    @PostMapping("/login")
+    public ResponseEntity<Map<String, Object>> login(
+            @Valid @RequestBody LoginRequest request
+    ) {
+        return ResponseEntity.ok(authService.login(request));
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\HealthController.java ===
+package com.syu.ccer.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class HealthController {
+
+    @GetMapping("/api/v1/health")
+    public ResponseEntity<String> checkHealth() {
+        return ResponseEntity.ok("OK");
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\MidpointController.java ===
+
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.MidpointRequest;
+import com.syu.ccer.service.MidpointService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/midpoints")
+public class MidpointController {
+
+    private final MidpointService midpointService;
+
+    public MidpointController(MidpointService midpointService) {
+        this.midpointService = midpointService;
+    }
+
+    @PostMapping("/recommend")
+    public List<MidpointService.CandidateResult> recommend(
+            @Valid @RequestBody MidpointRequest request
+    ) {
+        return midpointService.recommend(request);
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\MyRoomController.java ===
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.MyRoomResponse;
+import com.syu.ccer.service.MyRoomService;
+import com.syu.ccer.service.SupabaseTokenService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/rooms")
+public class MyRoomController {
+
+    private final MyRoomService myRoomService;
+    private final SupabaseTokenService tokenService;
+
+    public MyRoomController(
+            MyRoomService myRoomService,
+            SupabaseTokenService tokenService
+    ) {
+        this.myRoomService = myRoomService;
+        this.tokenService = tokenService;
+    }
+
+    @GetMapping("/my")
+    public List<MyRoomResponse> getMyRooms(
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+        return myRoomService.getMyRooms(userId);
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\RoomController.java ===
+package com.syu.ccer.controller;
+
+import com.syu.ccer.service.RoomService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/rooms")
+public class RoomController {
+
+    private final RoomService roomService;
+
+    public RoomController(RoomService roomService) {
+        this.roomService = roomService;
+    }
+
+    // ?덈줈??諛??앹꽦
+    @PostMapping
+    public Map<String, String> createRoom() {
+        String code = roomService.createRoom();
+
+        return Map.of("roomCode", code);
+    }
+
+    // 6?먮━ 肄붾뱶濡?湲곗〈 諛?議고쉶
+    @GetMapping("/{roomCode}")
+    public Map<String, Object> findRoom(
+            @PathVariable String roomCode) {
+
+        var room = roomService.findRoom(roomCode);
+
+        return Map.of(
+                "roomId", room.getId(),
+                "roomCode", room.getRoomCode()
+        );
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\RoomDepartureController.java ===
+
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.RoomDepartureRequest;
+import com.syu.ccer.dto.RoomDepartureResponse;
+import com.syu.ccer.service.RoomDepartureService;
+import com.syu.ccer.service.SupabaseTokenService;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/rooms/{roomCode}/departures")
+public class RoomDepartureController {
+
+    private final RoomDepartureService departureService;
+    private final SupabaseTokenService tokenService;
+
+    public RoomDepartureController(
+            RoomDepartureService departureService,
+            SupabaseTokenService tokenService
+    ) {
+        this.departureService = departureService;
+        this.tokenService = tokenService;
+    }
+
+    // 1. ??異쒕컻 ?꾩튂 ????먮뒗 ?섏젙
+    @PutMapping("/me")
+    public RoomDepartureResponse saveOrUpdate(
+            @PathVariable String roomCode,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String authorization,
+            @Valid @RequestBody RoomDepartureRequest request
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+
+        return departureService.saveOrUpdate(
+                roomCode,
+                userId,
+                request
+        );
+    }
+
+    // 2. 諛⑹뿉 ?깅줉??紐⑤뱺 異쒕컻 ?꾩튂 議고쉶
+    @GetMapping
+    public List<RoomDepartureResponse> findAll(
+            @PathVariable String roomCode,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+
+        return departureService.findAll(roomCode, userId);
+    }
+
+    // 3. ??異쒕컻 ?꾩튂 議고쉶
+    @GetMapping("/me")
+    public RoomDepartureResponse findMine(
+            @PathVariable String roomCode,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+
+        return departureService.findMine(roomCode, userId);
+    }
+
+    // 4. ??異쒕컻 ?꾩튂 ??젣
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> delete(
+            @PathVariable String roomCode,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+
+        departureService.delete(roomCode, userId);
+
+        return ResponseEntity.noContent().build();
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\RoomJoinController.java ===
+
+package com.syu.ccer.controller;
+
+import com.syu.ccer.service.RoomJoinService;
+import com.syu.ccer.service.SupabaseTokenService;
+
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/rooms")
+public class RoomJoinController {
+
+    private final RoomJoinService roomJoinService;
+    private final SupabaseTokenService tokenService;
+
+    public RoomJoinController(
+            RoomJoinService roomJoinService,
+            SupabaseTokenService tokenService) {
+
+        this.roomJoinService = roomJoinService;
+        this.tokenService = tokenService;
+    }
+
+    @PostMapping("/{roomCode}/join")
+    public Map<String, Object> joinRoom(
+            @PathVariable String roomCode,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String authorization) {
+
+        System.out.println("=== 諛?李몄뿬 ?붿껌 ===");
+
+        System.out.println(
+                "Authorization ?ㅻ뜑 議댁옱: "
+                        + (authorization != null)
+        );
+
+        UUID userId = tokenService.getUserId(authorization);
+
+        System.out.println("Supabase ?ъ슜???몄쬆 ?깃났");
+
+        RoomJoinService.JoinResult result =
+                roomJoinService.joinRoom(roomCode, userId);
+
+        System.out.println("諛?李몄뿬 泥섎━ ?깃났");
+
+        return Map.of(
+                "roomId", result.roomId(),
+                "roomCode", result.roomCode(),
+                "joined", true,
+                "newlyJoined", result.newlyJoined()
+        );
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\RoomLeaveController.java ===
+package com.syu.ccer.controller;
+
+import com.syu.ccer.service.RoomLeaveService;
+import com.syu.ccer.service.SupabaseTokenService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/rooms")
+public class RoomLeaveController {
+
+    private final RoomLeaveService roomLeaveService;
+    private final SupabaseTokenService tokenService;
+
+    public RoomLeaveController(
+            RoomLeaveService roomLeaveService,
+            SupabaseTokenService tokenService
+    ) {
+        this.roomLeaveService = roomLeaveService;
+        this.tokenService = tokenService;
+    }
+
+    @DeleteMapping("/{roomCode}/leave")
+    public ResponseEntity<Void> leaveRoom(
+            @PathVariable String roomCode,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+        roomLeaveService.leaveRoom(roomCode, userId);
+        return ResponseEntity.noContent().build();
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\RoomMemberController.java ===
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.RoomMemberResponse;
+import com.syu.ccer.service.RoomMemberService;
+import com.syu.ccer.service.SupabaseTokenService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/rooms")
+public class RoomMemberController {
+
+    private final RoomMemberService roomMemberService;
+    private final SupabaseTokenService tokenService;
+
+    public RoomMemberController(
+            RoomMemberService roomMemberService,
+            SupabaseTokenService tokenService
+    ) {
+        this.roomMemberService = roomMemberService;
+        this.tokenService = tokenService;
+    }
+
+    @GetMapping("/{roomCode}/members")
+    public List<RoomMemberResponse> getMembers(
+            @PathVariable String roomCode,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+        return roomMemberService.getMembers(roomCode, userId);
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\controller\TransitMeetingController.java ===
+package com.syu.ccer.controller;
+
+import com.syu.ccer.dto.TransitMeetingPoint;
+import com.syu.ccer.dto.TransitMeetingRequest;
+import com.syu.ccer.service.KakaoTransitService;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import com.syu.ccer.service.KakaoApiQuotaExceededException;
+
+@RestController
+@RequestMapping("/api/v1/transit")
+public class TransitMeetingController {
+	private final KakaoTransitService transitService;
+
+	public TransitMeetingController(KakaoTransitService transitService) {
+		this.transitService = transitService;
+	}
+
+	@PostMapping("/meeting-points")
+	public ResponseEntity<?> recommendMeetingPoints(@Valid @RequestBody TransitMeetingRequest request) {
+		try {
+			List<TransitMeetingPoint> meetingPoints = transitService.recommendMeetingPoints(request);
+			return ResponseEntity.ok(meetingPoints);
+		} catch (KakaoApiQuotaExceededException exception) {
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+					.body(Map.of("message", exception.getMessage()));
+		} catch (IllegalStateException exception) {
+			HttpStatus status = exception.getMessage().contains("KAKAO_REST_API_KEY")
+					? HttpStatus.SERVICE_UNAVAILABLE
+					: HttpStatus.BAD_GATEWAY;
+			return ResponseEntity.status(status).body(Map.of("message", exception.getMessage()));
+		}
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\AppointmentResponse.java ===
+package com.syu.ccer.dto;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record AppointmentResponse(
+        Long id,
+        Long roomId,
+        String roomCode,
+        UUID createdBy,
+        String placeName,
+        String address,
+        Double latitude,
+        Double longitude,
+        OffsetDateTime scheduledAt,
+        String memo,
+        OffsetDateTime createdAt
+) {
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\CoordinateRequest.java ===
+
+package com.syu.ccer.dto;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
+public record CoordinateRequest(
+
+        @NotNull(message = "?꾨룄瑜??낅젰?댁＜?몄슂.")
+        @DecimalMin("-90.0")
+        @DecimalMax("90.0")
+        Double latitude,
+
+        @NotNull(message = "寃쎈룄瑜??낅젰?댁＜?몄슂.")
+        @DecimalMin("-180.0")
+        @DecimalMax("180.0")
+        Double longitude
+
+) {
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\CreateAppointmentRequest.java ===
+package com.syu.ccer.dto;
+
+import java.time.OffsetDateTime;
+
+public record CreateAppointmentRequest(
+        String placeName,
+        String address,
+        Double latitude,
+        Double longitude,
+        OffsetDateTime scheduledAt,
+        String memo
+) {
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\LoginRequest.java ===
+package com.syu.ccer.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+
+public record LoginRequest(
+        @NotBlank @Email String email,
+        @NotBlank String password
+) {
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\MidpointRequest.java ===
+
+package com.syu.ccer.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+public record MidpointRequest(
+
+        @NotNull(message = "異쒕컻 ?꾩튂 紐⑸줉???낅젰?댁＜?몄슂.")
+        @Size(min = 2, max = 4,
+                message = "異쒕컻 ?꾩튂??2媛??댁긽 4媛??댄븯濡??낅젰?댁＜?몄슂.")
+        List<@NotNull @Valid CoordinateRequest> locations
+
+) {
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\MyRoomResponse.java ===
+package com.syu.ccer.dto;
+
+import java.time.OffsetDateTime;
+
+public record MyRoomResponse(
+        Long roomId,
+        String roomCode,
+        OffsetDateTime joinedAt
+) {
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\RoomDepartureRequest.java ===
+
+package com.syu.ccer.dto;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+public record RoomDepartureRequest(
+
+        @NotNull(message = "?꾨룄???꾩닔?낅땲??")
+        @DecimalMin(value = "-90.0", message = "?꾨룄??-90 ?댁긽?댁뼱???⑸땲??")
+        @DecimalMax(value = "90.0", message = "?꾨룄??90 ?댄븯?ъ빞 ?⑸땲??")
+        Double latitude,
+
+        @NotNull(message = "寃쎈룄???꾩닔?낅땲??")
+        @DecimalMin(value = "-180.0", message = "寃쎈룄??-180 ?댁긽?댁뼱???⑸땲??")
+        @DecimalMax(value = "180.0", message = "寃쎈룄??180 ?댄븯?ъ빞 ?⑸땲??")
+        Double longitude,
+
+        @Size(max = 255)
+        String address,
+
+        @Size(max = 255)
+        String placeName
+
+) {}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\RoomDepartureResponse.java ===
+
+package com.syu.ccer.dto;
+
+import com.syu.ccer.entity.RoomDepartureLocation;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record RoomDepartureResponse(
+
+        Long id,
+        Long roomId,
+        UUID userId,
+
+        Double latitude,
+        Double longitude,
+
+        String address,
+        String placeName,
+
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt
+
+) {
+
+    public static RoomDepartureResponse from(
+            RoomDepartureLocation location
+    ) {
+        return new RoomDepartureResponse(
+                location.getId(),
+                location.getRoomId(),
+                location.getUserId(),
+                location.getLatitude(),
+                location.getLongitude(),
+                location.getAddress(),
+                location.getPlaceName(),
+                location.getCreatedAt(),
+                location.getUpdatedAt()
+        );
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\RoomMemberResponse.java ===
+package com.syu.ccer.dto;
+
+import java.util.UUID;
+
+public record RoomMemberResponse(
+        UUID userId,
+        String nickname,
+        String address,
+        Double lat,
+        Double lng,
+        boolean hasOrigin,
+        boolean me,
+        boolean isHost
+) {
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\RoomRequestDto.java ===
+package com.syu.ccer.dto;
+
+public class RoomRequestDto {
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\SignupRequest.java ===
+
+package com.syu.ccer.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record SignupRequest(
+
+        @NotBlank(message = "?대찓?쇱쓣 ?낅젰?댁＜?몄슂.")
+        @Email(message = "?щ컮瑜??대찓???뺤떇???꾨떃?덈떎.")
+        String email,
+
+        @NotBlank(message = "鍮꾨?踰덊샇瑜??낅젰?댁＜?몄슂.")
+        @Size(min = 8, message = "鍮꾨?踰덊샇??理쒖냼 8???댁긽?댁뼱???⑸땲??")
+        String password
+
+) {
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\TransitMeetingPoint.java ===
+package com.syu.ccer.dto;
+
+import java.util.List;
+
+public record TransitMeetingPoint(
+		String stationName,
+		double lat,
+		double lng,
+		int averageMinutes,
+		int timeSpreadMinutes,
+		List<MemberTravelTime> memberTravelTimes) {
+
+	public record MemberTravelTime(
+			String name,
+			int minutes,
+			int transfers,
+			int walkingDistanceMeters,
+			int walkingTimeMinutes) {
+		public MemberTravelTime(String name, int minutes) {
+			this(name, minutes, 0, 0, 0);
+		}
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\dto\TransitMeetingRequest.java ===
+package com.syu.ccer.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+
+public record TransitMeetingRequest(
+		@NotEmpty(message = "李멸???異쒕컻 ?꾩튂媛 ?꾩슂?⑸땲??")
+		@Size(min = 2, max = 8, message = "李멸??먮뒗 2紐??댁긽 8紐??댄븯濡?怨꾩궛?????덉뒿?덈떎.")
+		List<@Valid MemberOrigin> members) {
+
+	public record MemberOrigin(
+			@NotBlank(message = "李멸????대쫫???꾩슂?⑸땲??")
+			@Size(max = 60, message = "李멸????대쫫? 60???댄븯?ъ빞 ?⑸땲??")
+			String name,
+			@NotNull(message = "?꾨룄媛 ?꾩슂?⑸땲??")
+			@DecimalMin(value = "-90.0", message = "?꾨룄 踰붿쐞媛 ?щ컮瑜댁? ?딆뒿?덈떎.")
+			@DecimalMax(value = "90.0", message = "?꾨룄 踰붿쐞媛 ?щ컮瑜댁? ?딆뒿?덈떎.")
+			Double lat,
+			@NotNull(message = "寃쎈룄媛 ?꾩슂?⑸땲??")
+			@DecimalMin(value = "-180.0", message = "寃쎈룄 踰붿쐞媛 ?щ컮瑜댁? ?딆뒿?덈떎.")
+			@DecimalMax(value = "180.0", message = "寃쎈룄 踰붿쐞媛 ?щ컮瑜댁? ?딆뒿?덈떎.")
+			Double lng) {
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\entity\Appointment.java ===
+package com.syu.ccer.entity;
+
+import jakarta.persistence.*;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "appointments")
+public class Appointment {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "room_id", nullable = false)
+    private Long roomId;
+
+    @Column(name = "created_by", nullable = false)
+    private UUID createdBy;
+
+    @Column(name = "place_name", nullable = false, length = 120)
+    private String placeName;
+
+    @Column(name = "address", length = 255)
+    private String address;
+
+    @Column(name = "latitude", nullable = false)
+    private Double latitude;
+
+    @Column(name = "longitude", nullable = false)
+    private Double longitude;
+
+    @Column(name = "scheduled_at", nullable = false)
+    private OffsetDateTime scheduledAt;
+
+    @Column(name = "memo", length = 300)
+    private String memo;
+
+    @Column(name = "created_at", nullable = false)
+    private OffsetDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = OffsetDateTime.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getRoomId() {
+        return roomId;
+    }
+
+    public void setRoomId(Long roomId) {
+        this.roomId = roomId;
+    }
+
+    public UUID getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(UUID createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public String getPlaceName() {
+        return placeName;
+    }
+
+    public void setPlaceName(String placeName) {
+        this.placeName = placeName;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public OffsetDateTime getScheduledAt() {
+        return scheduledAt;
+    }
+
+    public void setScheduledAt(OffsetDateTime scheduledAt) {
+        this.scheduledAt = scheduledAt;
+    }
+
+    public String getMemo() {
+        return memo;
+    }
+
+    public void setMemo(String memo) {
+        this.memo = memo;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\entity\Place.java ===
+
+package com.syu.ccer.entity;
+
+import jakarta.persistence.*;
+import org.locationtech.jts.geom.Geometry;
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = "places")
+public class Place {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "location")
+    private Geometry location;
+
+    @Column(name = "name")
+    private String name;
+
+    @Column(name = "category")
+    private String category;
+
+    @Column(name = "address")
+    private String address;
+
+    @Column(name = "description", columnDefinition = "text")
+    private String description;
+
+    @Column(name = "price_range")
+    private String priceRange;
+
+    @Column(name = "created_at")
+    private OffsetDateTime createdAt;
+
+    protected Place() {}
+
+    public Long getId() { return id; }
+    public Geometry getLocation() { return location; }
+    public String getName() { return name; }
+    public String getCategory() { return category; }
+    public String getAddress() { return address; }
+    public String getDescription() { return description; }
+    public String getPriceRange() { return priceRange; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\entity\Room.java ===
+package com.syu.ccer.entity;
+
+import jakarta.persistence.*;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "rooms")
+public class Room {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "room_code", nullable = false, unique = true, length = 6)
+    private String roomCode;
+
+    @Column(name = "title", nullable = false, length = 120)
+    private String title;
+
+    @Column(name = "host_user_id", nullable = false)
+    private UUID hostUserId;
+
+    @Column(name = "created_at", nullable = false)
+    private OffsetDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = OffsetDateTime.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getRoomCode() {
+        return roomCode;
+    }
+
+    public void setRoomCode(String roomCode) {
+        this.roomCode = roomCode;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public UUID getHostUserId() {
+        return hostUserId;
+    }
+
+    public void setHostUserId(UUID hostUserId) {
+        this.hostUserId = hostUserId;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\entity\RoomDepartureLocation.java ===
+package com.syu.ccer.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "room_departure_locations")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class RoomDepartureLocation {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "room_id", nullable = false)
+    private Long roomId;
+
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
+
+    @Column(nullable = false)
+    private Double latitude;
+
+    @Column(nullable = false)
+    private Double longitude;
+
+    private String address;
+
+    @Column(name = "place_name")
+    private String placeName;
+
+    @Column(name = "created_at")
+    private OffsetDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private OffsetDateTime updatedAt;
+
+    public RoomDepartureLocation(
+            Long roomId,
+            UUID userId,
+            Double latitude,
+            Double longitude,
+            String address,
+            String placeName
+    ) {
+        this.roomId = roomId;
+        this.userId = userId;
+        updateLocation(latitude, longitude, address, placeName);
+    }
+
+
+    public void updateLocation(
+            Double latitude,
+            Double longitude,
+            String address,
+            String placeName
+    ) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.address = address;
+        this.placeName = placeName;
+    }
+
+
+    @PrePersist
+    void onCreate() {
+        createdAt = OffsetDateTime.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = OffsetDateTime.now();
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\entity\RoomMember.java ===
+
+package com.syu.ccer.entity;
+
+import jakarta.persistence.*;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "room_members")
+public class RoomMember {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "room_id", nullable = false)
+    private Long roomId;
+
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
+
+    @Column(name = "joined_at",
+            insertable = false, updatable = false)
+    private OffsetDateTime joinedAt;
+
+    protected RoomMember() {
+    }
+
+    public RoomMember(Long roomId, UUID userId) {
+        this.roomId = roomId;
+        this.userId = userId;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getRoomId() {
+        return roomId;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    public OffsetDateTime getJoinedAt() {
+        return joinedAt;
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\repository\AppointmentRepository.java ===
+package com.syu.ccer.repository;
+
+import com.syu.ccer.entity.Appointment;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+    List<Appointment> findByRoomIdOrderByScheduledAtAsc(Long roomId);
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\repository\PlaceRepository.java ===
+package com.syu.ccer.repository;
+
+import com.syu.ccer.entity.Place;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface PlaceRepository extends JpaRepository<Place, Long> {
+
+    List<Place> findByCategoryOrderByNameAsc(String category);
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\repository\RoomDepartureRepository.java ===
+
+package com.syu.ccer.repository;
+
+import com.syu.ccer.entity.RoomDepartureLocation;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface RoomDepartureRepository
+        extends JpaRepository<RoomDepartureLocation, Long> {
+
+    // ?뱀젙 諛⑹뿉???뱀젙 ?ъ슜?먯쓽 異쒕컻 ?꾩튂 議고쉶
+    Optional<RoomDepartureLocation> findByRoomIdAndUserId(
+            Long roomId,
+            UUID userId
+    );
+
+    // ?뱀젙 諛⑹뿉 ??λ맂 紐⑤뱺 ?ъ슜?먯쓽 異쒕컻 ?꾩튂 議고쉶
+    List<RoomDepartureLocation> findByRoomId(Long roomId);
+
+    // ?뱀젙 ?ъ슜?먯쓽 異쒕컻 ?꾩튂 ?깅줉 ?щ? ?뺤씤
+    boolean existsByRoomIdAndUserId(
+            Long roomId,
+            UUID userId
+    );
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\repository\RoomMemberRepository.java ===
+
+package com.syu.ccer.repository;
+
+import com.syu.ccer.entity.RoomMember;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface RoomMemberRepository
+        extends JpaRepository<RoomMember, Long> {
+
+    void deleteByRoomIdAndUserId(Long roomId, UUID userId);
+
+    boolean existsByRoomIdAndUserId(
+            Long roomId, UUID userId
+    );
+
+    List<RoomMember> findByRoomId(Long roomId);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO public.room_members (room_id, user_id)
+            VALUES (:roomId, :userId)
+            ON CONFLICT ON CONSTRAINT uq_room_members
+            DO NOTHING
+            """, nativeQuery = true)
+    int insertIfAbsent(
+            @Param("roomId") Long roomId,
+            @Param("userId") UUID userId
+    );
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\repository\RoomRepository.java ===
+
+package com.syu.ccer.repository;
+
+import com.syu.ccer.entity.Room;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface RoomRepository extends JpaRepository<Room, Long> {
+
+    boolean existsByRoomCode(String roomCode);
+
+    Optional<Room> findByRoomCode(String roomCode);
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\AppointmentService.java ===
+package com.syu.ccer.service;
+
+import com.syu.ccer.dto.AppointmentResponse;
+import com.syu.ccer.dto.CreateAppointmentRequest;
+import com.syu.ccer.entity.Appointment;
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.repository.AppointmentRepository;
+import com.syu.ccer.repository.RoomMemberRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+@Service
+public class AppointmentService {
+
+    private static final Logger log = LoggerFactory.getLogger(AppointmentService.class);
+
+    private final RoomService roomService;
+    private final RoomMemberRepository memberRepository;
+    private final AppointmentRepository appointmentRepository;
+
+    public AppointmentService(
+            RoomService roomService,
+            RoomMemberRepository memberRepository,
+            AppointmentRepository appointmentRepository
+    ) {
+        this.roomService = roomService;
+        this.memberRepository = memberRepository;
+        this.appointmentRepository = appointmentRepository;
+    }
+
+    @Transactional
+    public AppointmentResponse createAppointment(
+            String roomCode,
+            UUID userId,
+            CreateAppointmentRequest request
+    ) {
+        Room room = validateAndGetMemberRoom(roomCode, userId);
+
+        if (request == null || request.placeName() == null || request.placeName().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "?쎌냽 ?μ냼紐낆쓣 ?낅젰?댁＜?몄슂.");
+        }
+        if (request.latitude() == null || request.longitude() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "?쎌냽 ?μ냼 醫뚰몴媛 ?꾩슂?⑸땲??");
+        }
+        if (request.scheduledAt() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "?쎌냽 ?쇱떆瑜??좏깮?댁＜?몄슂.");
+        }
+
+        Appointment appointment = new Appointment();
+        appointment.setRoomId(room.getId());
+        appointment.setCreatedBy(userId);
+        appointment.setPlaceName(request.placeName().trim());
+        appointment.setAddress(request.address() != null && !request.address().isBlank()
+                ? request.address().trim()
+                : null);
+        appointment.setLatitude(request.latitude());
+        appointment.setLongitude(request.longitude());
+        appointment.setScheduledAt(request.scheduledAt());
+        appointment.setMemo(request.memo() != null && !request.memo().isBlank()
+                ? request.memo().trim()
+                : null);
+
+        try {
+            Appointment saved = appointmentRepository.save(appointment);
+            return toResponse(saved, room.getRoomCode());
+        } catch (DataIntegrityViolationException e) {
+            log.error("?쎌냽 ???以?DB ?쒖빟議곌굔 ?꾨컲 諛쒖깮 - roomCode={}, userId={}", roomCode, userId, e);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "?쎌냽 ?곗씠?????以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } catch (Exception e) {
+            log.error("?쎌냽 ?앹꽦 以??덇린移?紐삵븳 ?ㅻ쪟 諛쒖깮 - roomCode={}, userId={}", roomCode, userId, e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "?쎌냽 ?앹꽦 以??쒕쾭 ?ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<AppointmentResponse> getAppointments(String roomCode, UUID userId) {
+        Room room = validateAndGetMemberRoom(roomCode, userId);
+
+        return appointmentRepository.findByRoomIdOrderByScheduledAtAsc(room.getId()).stream()
+                .map(item -> toResponse(item, room.getRoomCode()))
+                .toList();
+    }
+
+    private Room validateAndGetMemberRoom(String roomCode, UUID userId) {
+        if (userId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "?몄쬆 ?뺣낫媛 ?좏슚?섏? ?딆뒿?덈떎.");
+        }
+
+        if (roomCode == null || !roomCode.matches("[0-9]{6}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "諛?肄붾뱶??6?먮━ ?レ옄?ъ빞 ?⑸땲??");
+        }
+
+        Room room;
+        try {
+            room = roomService.findRoom(roomCode);
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("諛?議고쉶 ?ㅽ뙣 - roomCode={}", roomCode, e);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎.");
+        }
+
+        if (room == null || room.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎.");
+        }
+
+        boolean isMember = memberRepository.findByRoomId(room.getId()).stream()
+                .anyMatch(member -> member != null && Objects.equals(userId, member.getUserId()));
+
+        if (!isMember) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "諛?李몄뿬?먮쭔 ?쎌냽???앹꽦?섍굅??議고쉶?????덉뒿?덈떎.");
+        }
+
+        return room;
+    }
+
+    private AppointmentResponse toResponse(Appointment item, String roomCode) {
+        return new AppointmentResponse(
+                item.getId(),
+                item.getRoomId(),
+                roomCode,
+                item.getCreatedBy(),
+                item.getPlaceName(),
+                item.getAddress(),
+                item.getLatitude(),
+                item.getLongitude(),
+                item.getScheduledAt(),
+                item.getMemo(),
+                item.getCreatedAt()
+        );
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\AuthService.java ===
+package com.syu.ccer.service;
+
+import com.syu.ccer.dto.SignupRequest;
+import com.syu.ccer.dto.LoginRequest;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
+
+import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
+import static org.springframework.http.HttpStatus.UNAUTHORIZED;
+
+@Service
+public class AuthService {
+
+    private final RestClient restClient;
+    private final String publishableKey;
+
+    public AuthService(
+            @Value("${supabase.url}") String supabaseUrl,
+            @Value("${supabase.publishable-key}") String publishableKey
+    ) {
+        this.restClient = RestClient.builder()
+                .baseUrl(supabaseUrl)
+                .build();
+
+        this.publishableKey = publishableKey;
+    }
+
+    // =====================================
+    // 1. ?뚯썝媛??API (湲곗〈 湲곕뒫 ?좎?)
+    // =====================================
+    public Map<String, String> signup(SignupRequest request) {
+
+        try {
+            restClient.post()
+                    .uri("/auth/v1/signup")
+                    .header("apikey", publishableKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "email", request.email(),
+                            "password", request.password()
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+
+            return Map.of(
+                    "message",
+                    "?뚯썝媛???붿껌???묒닔?섏뿀?듬땲?? ?대찓???몄쬆???꾩슂??寃쎌슦 硫붿씪???뺤씤?댁＜?몄슂."
+            );
+
+        } catch (RestClientResponseException e) {
+
+            int status = e.getStatusCode().value();
+            System.out.println("=== Supabase ?뚯썝媛??吏꾨떒 ===");
+            System.out.println("Supabase HTTP ?곹깭: " + status);
+            System.out.println("Supabase ?묐떟 蹂몃Ц: " + e.getResponseBodyAsString());
+
+            if (status == 401 || status == 403) {
+                throw new ResponseStatusException(
+                        UNAUTHORIZED,
+                        "Supabase ?몄쬆 ???ㅼ젙???뺤씤?댁＜?몄슂."
+                );
+            }
+
+            if (status == 400 || status == 409 || status == 422) {
+                throw new ResponseStatusException(
+                        BAD_REQUEST,
+                        "?뚯썝媛???낅젰媛??먮뒗 怨꾩젙 ?곹깭瑜??뺤씤?댁＜?몄슂."
+                );
+            }
+
+            if (status == 429) {
+                throw new ResponseStatusException(
+                        TOO_MANY_REQUESTS,
+                        "?붿껌???덈Т 留롮뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄?댁＜?몄슂."
+                );
+            }
+
+            throw new ResponseStatusException(
+                    BAD_GATEWAY,
+                    "?뚯썝媛???붿껌??泥섎━?섏? 紐삵뻽?듬땲??"
+            );
+
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(
+                    BAD_GATEWAY,
+                    "?몄쬆 ?쒕쾭???곌껐?????놁뒿?덈떎."
+            );
+        }
+    }
+
+    // =====================================
+    // 2. 濡쒓렇??API
+    // =====================================
+    public Map<String, Object> login(LoginRequest request) {
+
+        try {
+            Map<String, Object> response = restClient.post()
+                    .uri("/auth/v1/token?grant_type=password")
+                    .header("apikey", publishableKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "email", request.email(),
+                            "password", request.password()
+                    ))
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<
+                            Map<String, Object>>() {});
+
+            if (response == null ||
+                    !(response.get("access_token") instanceof String) ||
+                    !(response.get("refresh_token") instanceof String)) {
+
+                throw new ResponseStatusException(
+                        BAD_GATEWAY,
+                        "?몄쬆 ?좏겙??諛쒓툒諛쏆? 紐삵뻽?듬땲??"
+                );
+            }
+
+            return response;
+
+        } catch (RestClientResponseException e) {
+
+            int status = e.getStatusCode().value();
+
+            // Supabase 濡쒓렇???ㅽ뙣 吏꾨떒
+            // ?좏겙, 鍮꾨?踰덊샇, ?묐떟 蹂몃Ц ?꾩껜??異쒕젰?섏? ?딆쓬
+            System.out.println("=== Supabase 濡쒓렇??吏꾨떒 ===");
+            System.out.println("Supabase HTTP ?곹깭: " + status);
+
+            String responseBody = e.getResponseBodyAsString();
+
+            if (responseBody.contains("invalid_credentials")) {
+                System.out.println("?ㅻ쪟 肄붾뱶: invalid_credentials");
+
+            } else if (responseBody.contains("email_not_confirmed")) {
+                System.out.println("?ㅻ쪟 肄붾뱶: email_not_confirmed");
+
+            } else {
+                System.out.println("?ㅻ쪟 肄붾뱶: 遺꾨쪟?섏? ?딆쓬");
+            }
+
+            if (status == 400 || status == 401 || status == 403) {
+                throw new ResponseStatusException(
+                        UNAUTHORIZED,
+                        "?대찓???먮뒗 鍮꾨?踰덊샇瑜??뺤씤?댁＜?몄슂."
+                );
+            }
+
+            if (status == 429) {
+                throw new ResponseStatusException(
+                        TOO_MANY_REQUESTS,
+                        "濡쒓렇???붿껌???덈Т 留롮뒿?덈떎."
+                );
+            }
+
+            throw new ResponseStatusException(
+                    BAD_GATEWAY,
+                    "濡쒓렇???붿껌??泥섎━?섏? 紐삵뻽?듬땲??"
+            );
+
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(
+                    BAD_GATEWAY,
+                    "?몄쬆 ?쒕쾭???곌껐?????놁뒿?덈떎."
+            );
+        }
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\KakaoApiCallBudget.java ===
+package com.syu.ccer.service;
+
+@FunctionalInterface
+interface KakaoApiCallBudget {
+	boolean tryReserveCall();
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\KakaoApiQuotaExceededException.java ===
+package com.syu.ccer.service;
+
+public class KakaoApiQuotaExceededException extends IllegalStateException {
+	public KakaoApiQuotaExceededException(String message) {
+		super(message);
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\KakaoTransitService.java ===
+package com.syu.ccer.service;
+
+import tools.jackson.databind.JsonNode;
+import com.syu.ccer.dto.TransitMeetingPoint;
+import com.syu.ccer.dto.TransitMeetingPoint.MemberTravelTime;
+import com.syu.ccer.dto.TransitMeetingRequest;
+import com.syu.ccer.dto.TransitMeetingRequest.MemberOrigin;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+@Service
+public class KakaoTransitService {
+	private static final Logger LOGGER = LoggerFactory.getLogger(KakaoTransitService.class);
+	private static final int RECOMMENDATION_COUNT = 3;
+	private static final int[] SEARCH_STAGE_SIZES = { 8, 4, 3 };
+	private static final int BASE_CANDIDATE_POOL_SIZE = 12;
+	private static final int FIRST_EXPANSION_POOL_SIZE = 8;
+	private static final int MAX_CANDIDATE_COUNT = 15;
+	private static final int MAX_REQUEST_API_CALLS = 75;
+	private static final int PREFERRED_MAX_TIME_GAP_MINUTES = 10;
+	private static final int MAX_PREFERRED_AVERAGE_MINUTES = 45;
+	private static final int MAX_RETRIES = 1;
+	private static final List<MeetingStation> SEOUL_STATIONS = List.of(
+			new MeetingStation("?쒖슱??, 37.5547, 126.9707),
+			new MeetingStation("?쒖껌??, 37.5657, 126.9779),
+			new MeetingStation("醫낅줈3媛??, 37.5710, 126.9918),
+			new MeetingStation("?띾??낃뎄??, 37.5572, 126.9245),
+			new MeetingStation("?ъ쓽?꾩뿭", 37.5219, 126.9243),
+			new MeetingStation("?⑹궛??, 37.5299, 126.9648),
+			new MeetingStation("?뺤떗由ъ뿭", 37.5615, 127.0381),
+			new MeetingStation("?숇?臾몄뿭?щЦ?붽났?먯뿭", 37.5657, 127.0095),
+			new MeetingStation("媛뺣궓??, 37.4979, 127.0276),
+			new MeetingStation("?щ떦??, 37.4765, 126.9816),
+			new MeetingStation("怨좎냽?곕??먯뿭", 37.5048, 127.0049),
+			new MeetingStation("?좎떎??, 37.5133, 127.1001),
+			new MeetingStation("?꾩?濡쒖엯援ъ뿭", 37.5660, 126.9827),
+			new MeetingStation("醫낃컖??, 37.5704, 126.9831),
+			new MeetingStation("?좎큿??, 37.5551, 126.9369),
+			new MeetingStation("?⑹젙??, 37.5496, 126.9139),
+			new MeetingStation("嫄대??낃뎄??, 37.5404, 127.0693),
+			new MeetingStation("?좊룄由쇱뿭", 37.5088, 126.8913),
+			new MeetingStation("?좊쫱??, 37.5045, 127.0490),
+			new MeetingStation("?좎떎?덈궡??, 37.5110, 127.0860),
+			new MeetingStation("?깆닔??, 37.5446, 127.0557),
+			new MeetingStation("?뺢뎄?뺣줈?곗삤??, 37.5272, 127.0404),
+			new MeetingStation("紐낅룞??, 37.5609, 126.9860),
+			new MeetingStation("?댄깭?먯뿭", 37.5345, 126.9946),
+			new MeetingStation("援щ줈?붿??몃떒吏??, 37.4853, 126.9015),
+			new MeetingStation("?몃웾吏꾩뿭", 37.5134, 126.9420),
+			new MeetingStation("?ㅻぉ援먯뿭", 37.5245, 126.8750),
+			new MeetingStation("誘몄븘?ш굅由ъ뿭", 37.6133, 127.0300),
+			new MeetingStation("?곗떊?댁뿭", 37.6190, 126.9210),
+			new MeetingStation("怨듬뜒??, 37.5441, 126.9516),
+			new MeetingStation("泥?웾由ъ뿭", 37.5800, 127.0473),
+			new MeetingStation("媛뺣???, 37.5351, 127.0947),
+			new MeetingStation("?숇?臾몄뿭", 37.5714, 127.0097),
+			new MeetingStation("?좊떦??, 37.5657, 127.0175),
+			new MeetingStation("援먮???, 37.4934, 127.0140),
+			new MeetingStation("?쇨컖吏??, 37.5347, 126.9730),
+			new MeetingStation("遺덇킅??, 37.6105, 126.9290),
+			new MeetingStation("?좎꽕?숈뿭", 37.5761, 127.0247));
+
+	private static RestClient createRestClient(RestClient.Builder restClientBuilder) {
+		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+		requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+		requestFactory.setReadTimeout(Duration.ofSeconds(12));
+		return restClientBuilder
+				.baseUrl("https://dapi.kakao.com")
+				.requestFactory(requestFactory)
+				.build();
+	}
+
+	private final RestClient restClient;
+	private final String apiKey;
+	private final KakaoApiCallBudget callBudget;
+
+	@Autowired
+	public KakaoTransitService(
+			RestClient.Builder restClientBuilder,
+			@Value("${kakao.maps.rest-api-key:}") String apiKey,
+			KakaoApiCallBudget callBudget) {
+		this(createRestClient(restClientBuilder), apiKey, callBudget);
+	}
+
+	KakaoTransitService(RestClient restClient, String apiKey) {
+		this(restClient, apiKey, () -> true);
+	}
+
+	KakaoTransitService(RestClient restClient, String apiKey, KakaoApiCallBudget callBudget) {
+		this.restClient = restClient;
+		this.apiKey = apiKey;
+		this.callBudget = callBudget;
+	}
+
+	public List<TransitMeetingPoint> recommendMeetingPoints(TransitMeetingRequest request) {
+		if (apiKey == null || apiKey.isBlank()) {
+			throw new IllegalStateException("諛깆뿏??KAKAO_REST_API_KEY ?섍꼍蹂?섎? ?ㅼ젙??二쇱꽭??");
+		}
+
+		List<MemberOrigin> members = request.members();
+		int candidateLimit = Math.min(MAX_CANDIDATE_COUNT, MAX_REQUEST_API_CALLS / members.size());
+		double centerLat = members.stream().mapToDouble(MemberOrigin::lat).average().orElseThrow();
+		double centerLng = members.stream().mapToDouble(MemberOrigin::lng).average().orElseThrow();
+		Comparator<MeetingStation> byDistance = Comparator.comparingDouble(station ->
+				distanceSquared(centerLat, centerLng, station.lat(), station.lng()));
+		List<List<MeetingStation>> candidateStages = new ArrayList<>();
+		int[] candidatePoolSizes = {
+				BASE_CANDIDATE_POOL_SIZE,
+				FIRST_EXPANSION_POOL_SIZE,
+				SEOUL_STATIONS.size() - BASE_CANDIDATE_POOL_SIZE - FIRST_EXPANSION_POOL_SIZE
+		};
+		int remainingCandidates = candidateLimit;
+		int poolStart = 0;
+		for (int stageIndex = 0; stageIndex < SEARCH_STAGE_SIZES.length; stageIndex++) {
+			int stageSize = SEARCH_STAGE_SIZES[stageIndex];
+			int poolEnd = Math.min(poolStart + candidatePoolSizes[stageIndex], SEOUL_STATIONS.size());
+			int selectedCount = Math.min(stageSize, remainingCandidates);
+			if (selectedCount == 0) {
+				break;
+			}
+			List<MeetingStation> stageCandidates = SEOUL_STATIONS.subList(poolStart, poolEnd).stream()
+					.distinct()
+					.sorted(byDistance)
+					.limit(selectedCount)
+					.toList();
+			candidateStages.add(stageCandidates);
+			remainingCandidates -= stageCandidates.size();
+			poolStart = poolEnd;
+		}
+
+		List<TransitMeetingPoint> evaluated = new ArrayList<>();
+		Map<RouteKey, Optional<RouteMetrics>> routeCache = new HashMap<>();
+		RequestUsage usage = new RequestUsage();
+		boolean quotaLimitReached = false;
+		try {
+			for (List<MeetingStation> stageCandidates : candidateStages) {
+				for (MeetingStation candidate : stageCandidates) {
+					List<MemberTravelTime> travelTimes = new ArrayList<>();
+					boolean reachableByEveryone = true;
+					for (MemberOrigin member : members) {
+						RouteKey routeKey = RouteKey.of(member, candidate);
+						Optional<RouteMetrics> route = routeCache.computeIfAbsent(routeKey,
+								ignored -> findRoute(member, candidate, usage));
+						if (route.isEmpty()) {
+							reachableByEveryone = false;
+							break;
+						}
+						travelTimes.add(route.get().toMemberTravelTime(member.name()));
+					}
+
+					if (reachableByEveryone) {
+						int minimum = travelTimes.stream().mapToInt(MemberTravelTime::minutes).min().orElseThrow();
+						int maximum = travelTimes.stream().mapToInt(MemberTravelTime::minutes).max().orElseThrow();
+						int average = (int) Math.round(travelTimes.stream()
+								.mapToInt(MemberTravelTime::minutes)
+								.average()
+								.orElseThrow());
+						evaluated.add(new TransitMeetingPoint(
+								candidate.name(), candidate.lat(), candidate.lng(), average,
+								maximum - minimum, List.copyOf(travelTimes)));
+					}
+				}
+
+				if (hasReasonableBalancedCandidate(evaluated)) {
+					break;
+				}
+			}
+		} catch (KakaoApiQuotaExceededException exception) {
+			quotaLimitReached = true;
+			if (evaluated.isEmpty()) {
+				throw exception;
+			}
+		} finally {
+			LOGGER.info("Kakao transit recommendation usage: calls={}, failures={}, retries={}, results={}, quotaLimitReached={}",
+					usage.calls, usage.failures, usage.retries, evaluated.size(), quotaLimitReached);
+		}
+
+		if (evaluated.isEmpty()) {
+			throw new IllegalStateException("紐⑤뱺 李멸??먭? ?以묎탳?듭쑝濡??대룞?????덈뒗 ?쒖슱 ?꾨낫吏瑜?李얠? 紐삵뻽?듬땲??");
+		}
+
+		return rankMeetingPoints(evaluated).stream()
+				.limit(RECOMMENDATION_COUNT)
+				.toList();
+	}
+
+	private static boolean hasReasonableBalancedCandidate(List<TransitMeetingPoint> points) {
+		return points.stream().anyMatch(point -> point.timeSpreadMinutes() <= PREFERRED_MAX_TIME_GAP_MINUTES
+				&& point.averageMinutes() <= MAX_PREFERRED_AVERAGE_MINUTES);
+	}
+
+	static List<TransitMeetingPoint> rankMeetingPoints(List<TransitMeetingPoint> meetingPoints) {
+		return meetingPoints.stream()
+				.map(KakaoTransitService::scoreMeetingPoint)
+				.sorted(Comparator
+						.comparingInt((ScoredMeetingPoint scored) ->
+								scored.timeGapMinutes() <= PREFERRED_MAX_TIME_GAP_MINUTES ? 0 : 1)
+						.thenComparingInt(scored -> scored.timeGapMinutes() <= PREFERRED_MAX_TIME_GAP_MINUTES
+								? 0 : scored.timeGapMinutes())
+						.thenComparingDouble(ScoredMeetingPoint::meanMinutes)
+						.thenComparingInt(ScoredMeetingPoint::maximumMinutes))
+				.map(ScoredMeetingPoint::meetingPoint)
+				.toList();
+	}
+
+	private static ScoredMeetingPoint scoreMeetingPoint(TransitMeetingPoint meetingPoint) {
+		List<MemberTravelTime> travelTimes = meetingPoint.memberTravelTimes();
+		if (travelTimes == null || travelTimes.isEmpty()
+				|| travelTimes.stream().anyMatch(travelTime ->
+						travelTime == null || travelTime.minutes() <= 0)) {
+			throw new IllegalArgumentException("?꾨낫 ?μ냼??李몄뿬?먮퀎 ?대룞?쒓컙???꾨씫?섏뿀嫄곕굹 ?щ컮瑜댁? ?딆뒿?덈떎.");
+		}
+
+		double meanMinutes = travelTimes.stream()
+				.mapToInt(MemberTravelTime::minutes)
+				.average()
+				.orElseThrow();
+		int minimumMinutes = travelTimes.stream().mapToInt(MemberTravelTime::minutes).min().orElseThrow();
+		int maximumMinutes = travelTimes.stream().mapToInt(MemberTravelTime::minutes).max().orElseThrow();
+		return new ScoredMeetingPoint(meetingPoint, meanMinutes, maximumMinutes, maximumMinutes - minimumMinutes);
+	}
+
+	private record ScoredMeetingPoint(
+			TransitMeetingPoint meetingPoint,
+		double meanMinutes,
+		int maximumMinutes,
+		int timeGapMinutes) {
+	}
+
+	private Optional<RouteMetrics> findRoute(
+			MemberOrigin origin,
+			MeetingStation destination,
+			RequestUsage usage) {
+		for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+			if (usage.calls >= MAX_REQUEST_API_CALLS) {
+				throw new KakaoApiQuotaExceededException(
+						"異붿쿇 1?뚮떦 移댁뭅??API ?몄텧 ?쒕룄???꾨떖??怨꾩궛??以묐떒?덉뒿?덈떎.");
+			}
+			if (!callBudget.tryReserveCall()) {
+				throw new KakaoApiQuotaExceededException(
+						"移댁뭅??API ?쇱씪 ?대? ?몄텧 ?덉궛???꾨떖??異붿쿇 怨꾩궛??以묐떒?덉뒿?덈떎.");
+			}
+			usage.calls++;
+
+			try {
+				return parseRoute(origin, destination);
+			} catch (RestClientException exception) {
+				usage.failures++;
+				if (attempt < MAX_RETRIES && isRetryable(exception)) {
+					usage.retries++;
+					continue;
+				}
+				throw new IllegalStateException(
+						"移댁뭅???以묎탳??寃쎈줈 議고쉶???ㅽ뙣?덉뒿?덈떎. REST API ?? 荑쇳꽣, ?ㅽ듃?뚰겕瑜??뺤씤??二쇱꽭??",
+						exception);
+			}
+		}
+		throw new IllegalStateException("移댁뭅???以묎탳??寃쎈줈 議고쉶 ?ъ떆?꾩뿉 ?ㅽ뙣?덉뒿?덈떎.");
+	}
+
+	private Optional<RouteMetrics> parseRoute(MemberOrigin origin, MeetingStation destination) {
+		JsonNode response = restClient.get()
+				.uri(uriBuilder -> uriBuilder
+						.path("/v2/routing/publictraffic")
+						.queryParam("start_x", origin.lng())
+						.queryParam("start_y", origin.lat())
+						.queryParam("end_x", destination.lng())
+						.queryParam("end_y", destination.lat())
+						.build())
+				.header("Authorization", "KakaoAK " + apiKey)
+				.retrieve()
+				.body(JsonNode.class);
+
+		if (response == null || !response.hasNonNull("status")
+				|| response.path("status").asText().isBlank()) {
+			throw new IllegalStateException("移댁뭅???以묎탳??寃쎈줈 ?묐떟??status ?꾨뱶媛 ?놁뒿?덈떎.");
+		}
+
+		JsonNode routes = response.path("routes");
+		if (!routes.isArray()) {
+			throw new IllegalStateException("移댁뭅???以묎탳??寃쎈줈 ?묐떟??routes 紐⑸줉???놁뒿?덈떎.");
+		}
+		if (routes.isEmpty()) {
+			return Optional.empty();
+		}
+
+		long shortestTimeSeconds = Long.MAX_VALUE;
+		int shortestTransfers = 0;
+		long shortestWalkingTimeSeconds = 0;
+		long shortestWalkingDistanceMeters = 0;
+		boolean foundValidRoute = false;
+		for (JsonNode route : routes) {
+			JsonNode properties = route.path("properties");
+			JsonNode totalTime = properties.path("totalTime");
+			JsonNode transfers = properties.path("transfers");
+			JsonNode steps = route.path("steps");
+			if (!totalTime.canConvertToLong() || totalTime.asLong() <= 0
+					|| !transfers.canConvertToInt() || transfers.asInt() < 0
+					|| !steps.isArray() || totalTime.asLong() >= shortestTimeSeconds) {
+				continue;
+			}
+
+			long walkingTimeSeconds = 0;
+			long walkingDistanceMeters = 0;
+			boolean validWalkingDetails = true;
+			for (JsonNode step : steps) {
+				JsonNode stepProperties = step.path("properties");
+				if ("WALKING".equals(stepProperties.path("type").asText())) {
+					JsonNode time = stepProperties.path("time");
+					JsonNode distance = stepProperties.path("distance");
+					if (!time.canConvertToLong() || time.asLong() < 0
+							|| !distance.canConvertToLong() || distance.asLong() < 0) {
+						validWalkingDetails = false;
+						break;
+					}
+					walkingTimeSeconds += time.asLong();
+					walkingDistanceMeters += distance.asLong();
+				}
+			}
+
+			if (validWalkingDetails) {
+				foundValidRoute = true;
+				shortestTimeSeconds = totalTime.asLong();
+				shortestTransfers = transfers.asInt();
+				shortestWalkingTimeSeconds = walkingTimeSeconds;
+				shortestWalkingDistanceMeters = walkingDistanceMeters;
+			}
+		}
+		if (!foundValidRoute) {
+			throw new IllegalStateException(
+					"移댁뭅???以묎탳??寃쎈줈 ?묐떟???좏슚??totalTime, transfers, steps ?먮뒗 ?꾨낫 ?뺣낫媛 ?놁뒿?덈떎.");
+		}
+
+		return Optional.of(new RouteMetrics(
+				toMinutes(shortestTimeSeconds),
+				shortestTransfers,
+				Math.toIntExact(shortestWalkingDistanceMeters),
+				toMinutes(shortestWalkingTimeSeconds)));
+	}
+
+	private static boolean isRetryable(RestClientException exception) {
+		return exception instanceof ResourceAccessException
+				|| exception instanceof RestClientResponseException responseException
+						&& responseException.getStatusCode().is5xxServerError();
+	}
+
+	private record RouteMetrics(int minutes, int transfers, int walkingDistanceMeters, int walkingTimeMinutes) {
+		MemberTravelTime toMemberTravelTime(String name) {
+			return new MemberTravelTime(name, minutes, transfers, walkingDistanceMeters, walkingTimeMinutes);
+		}
+	}
+
+	private record RouteKey(double originLat, double originLng, double destinationLat, double destinationLng) {
+		static RouteKey of(MemberOrigin origin, MeetingStation destination) {
+			return new RouteKey(normalizeZero(origin.lat()), normalizeZero(origin.lng()),
+					destination.lat(), destination.lng());
+		}
+
+		private static double normalizeZero(double coordinate) {
+			return coordinate == 0 ? 0 : coordinate;
+		}
+	}
+
+	private static final class RequestUsage {
+		private int calls;
+		private int failures;
+		private int retries;
+	}
+
+	private static int toMinutes(long seconds) {
+		return Math.toIntExact((seconds + 59) / 60);
+	}
+
+	private static double distanceSquared(double lat1, double lng1, double lat2, double lng2) {
+		double adjustedLng = (lng1 - lng2) * Math.cos(Math.toRadians((lat1 + lat2) / 2));
+		double latDifference = lat1 - lat2;
+		return latDifference * latDifference + adjustedLng * adjustedLng;
+	}
+
+	private record MeetingStation(String name, double lat, double lng) {
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\MidpointService.java ===
+
+package com.syu.ccer.service;
+
+import com.syu.ccer.dto.CoordinateRequest;
+import com.syu.ccer.dto.MidpointRequest;
+import com.syu.ccer.entity.Place;
+import com.syu.ccer.repository.PlaceRepository;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
+import org.springframework.stereotype.Service;
+
+import java.util.Comparator;
+import java.util.List;
+
+@Service
+public class MidpointService {
+
+    // 吏援??됯퇏 諛섏?由?(km)
+    private static final double EARTH_RADIUS_KM = 6371.0088;
+
+    private final PlaceRepository placeRepository;
+
+    public MidpointService(PlaceRepository placeRepository) {
+        this.placeRepository = placeRepository;
+    }
+
+    // 怨듯룊???대룞嫄곕━ 湲곗? 以묎컙 吏??TOP 3 異붿쿇
+    public List<CandidateResult> recommend(MidpointRequest request) {
+
+        // 1. Supabase?먯꽌 ?꾨낫??議고쉶
+        List<Place> candidates =
+                placeRepository.findByCategoryOrderByNameAsc("以묎컙吏?먰썑蹂?);
+
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+
+        // 2. ?꾨낫??쭏??異쒕컻吏???嫄곕━ 怨꾩궛
+        return candidates.stream()
+                .filter(place ->
+                        place.getLocation() != null
+                                && !place.getLocation().isEmpty()
+                                && place.getLocation().getSRID() == 4326
+                )
+                .map(place -> {
+
+                    Geometry geometry = place.getLocation();
+                    Coordinate coordinate = geometry.getCoordinate();
+
+                    // PostGIS 醫뚰몴: X = 寃쎈룄, Y = ?꾨룄
+                    double latitude = coordinate.y;
+                    double longitude = coordinate.x;
+
+                    double totalDistance = 0;
+                    double maxDistance = 0;
+
+                    // 紐⑤뱺 異쒕컻吏?먯꽌 ?꾨낫??퉴吏 嫄곕━ 怨꾩궛
+                    for (CoordinateRequest start : request.locations()) {
+
+                        double distance = calculateDistance(
+                                start.latitude(),
+                                start.longitude(),
+                                latitude,
+                                longitude
+                        );
+
+                        totalDistance += distance;
+
+                        // 媛??硫由??대룞?섎뒗 ?щ엺??嫄곕━
+                        maxDistance = Math.max(maxDistance, distance);
+                    }
+
+                    return new CandidateResult(
+                            place.getId(),
+                            place.getName(),
+                            latitude,
+                            longitude,
+                            totalDistance,
+                            maxDistance
+                    );
+                })
+
+                // 3. 怨듯룊???대룞嫄곕━ 湲곗? ?뺣젹
+                // 媛??癒??щ엺??嫄곕━媛 吏㏃? ?쒖꽌
+                // 媛숈쑝硫??꾩껜 ?대룞嫄곕━ ?⑷퀎媛 吏㏃? ?쒖꽌
+                .sorted(
+                        Comparator.comparingDouble(
+                                CandidateResult::maxDistanceKm
+                        ).thenComparingDouble(
+                                CandidateResult::totalDistanceKm
+                        )
+                )
+
+                // 4. ?곸쐞 3怨?異붿쿇
+                .limit(3)
+
+                // 5. ?묐떟 嫄곕━ ?뚯닔???섏㎏ ?먮━源뚯? ?쒖떆
+                .map(result -> new CandidateResult(
+                        result.id(),
+                        result.name(),
+                        result.latitude(),
+                        result.longitude(),
+                        roundDistance(result.totalDistanceKm()),
+                        roundDistance(result.maxDistanceKm())
+                ))
+                .toList();
+    }
+
+    // ??醫뚰몴 ?ъ씠??吏곸꽑嫄곕━ 怨꾩궛 (Haversine 怨듭떇)
+    private double calculateDistance(
+            double lat1,
+            double lon1,
+            double lat2,
+            double lon2
+    ) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+
+        double a =
+                Math.pow(Math.sin(dLat / 2), 2)
+                        + Math.cos(Math.toRadians(lat1))
+                        * Math.cos(Math.toRadians(lat2))
+                        * Math.pow(Math.sin(dLon / 2), 2);
+
+        a = Math.max(0, Math.min(1, a));
+
+        return 2 * EARTH_RADIUS_KM
+                * Math.atan2(
+                Math.sqrt(a),
+                Math.sqrt(1 - a)
+        );
+    }
+
+    // 嫄곕━ ?뚯닔???섏㎏ ?먮━源뚯? 諛섏삱由?
+    private double roundDistance(double distance) {
+        return Math.round(distance * 100.0) / 100.0;
+    }
+
+    // 異붿쿇 寃곌낵 ?묐떟 DTO
+    public record CandidateResult(
+            Long id,
+            String name,
+            double latitude,
+            double longitude,
+            double totalDistanceKm,
+            double maxDistanceKm
+    ) {
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\MyRoomService.java ===
+package com.syu.ccer.service;
+
+import com.syu.ccer.dto.MyRoomResponse;
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.entity.RoomMember;
+import com.syu.ccer.repository.RoomMemberRepository;
+import com.syu.ccer.repository.RoomRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class MyRoomService {
+
+    private final RoomMemberRepository memberRepository;
+    private final RoomRepository roomRepository;
+
+    public MyRoomService(
+            RoomMemberRepository memberRepository,
+            RoomRepository roomRepository
+    ) {
+        this.memberRepository = memberRepository;
+        this.roomRepository = roomRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MyRoomResponse> getMyRooms(UUID userId) {
+        List<RoomMember> memberships = memberRepository.findAll().stream()
+                .filter(m -> userId.equals(m.getUserId()))
+                .sorted(Comparator.comparing(
+                        RoomMember::getJoinedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .toList();
+
+        if (memberships.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> roomIds = memberships.stream()
+                .map(RoomMember::getRoomId)
+                .distinct()
+                .toList();
+
+        Map<Long, Room> roomMap = roomRepository.findAllById(roomIds).stream()
+                .collect(Collectors.toMap(Room::getId, Function.identity()));
+
+        return memberships.stream()
+                .map(m -> {
+                    Room room = roomMap.get(m.getRoomId());
+                    if (room == null) return null;
+                    return new MyRoomResponse(
+                            room.getId(),
+                            room.getRoomCode(),
+                            m.getJoinedAt()
+                    );
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\PostgresKakaoApiCallBudget.java ===
+package com.syu.ccer.service;
+
+import jakarta.annotation.PostConstruct;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+class PostgresKakaoApiCallBudget implements KakaoApiCallBudget {
+	private static final String CREATE_TABLE_SQL = """
+			CREATE TABLE IF NOT EXISTS kakao_api_daily_usage (
+				usage_date DATE PRIMARY KEY,
+				call_count INTEGER NOT NULL CHECK (call_count >= 0)
+			)
+			""";
+	private static final String ENSURE_DATE_SQL = """
+			INSERT INTO kakao_api_daily_usage (usage_date, call_count)
+			VALUES (?, 0)
+			ON CONFLICT (usage_date) DO NOTHING
+			""";
+	private static final String RESERVE_CALL_SQL = """
+			UPDATE kakao_api_daily_usage
+			SET call_count = call_count + 1
+			WHERE usage_date = ? AND call_count < ?
+			""";
+
+	private final JdbcTemplate jdbcTemplate;
+	private final int dailyLimit;
+	private final ZoneId usageZone;
+
+	PostgresKakaoApiCallBudget(
+			JdbcTemplate jdbcTemplate,
+			@Value("${kakao.api-usage.daily-limit:800}") int dailyLimit,
+			@Value("${kakao.api-usage.time-zone:Asia/Seoul}") String usageTimeZone) {
+		if (dailyLimit <= 0) {
+			throw new IllegalArgumentException("移댁뭅??API ?쇱씪 ?대? ?몄텧 ?쒕룄??0蹂대떎 而ㅼ빞 ?⑸땲??");
+		}
+		this.jdbcTemplate = jdbcTemplate;
+		this.dailyLimit = dailyLimit;
+		this.usageZone = ZoneId.of(usageTimeZone);
+	}
+
+	@PostConstruct
+	void initializeTable() {
+		jdbcTemplate.execute(CREATE_TABLE_SQL);
+	}
+
+	@Override
+	public boolean tryReserveCall() {
+		LocalDate usageDate = LocalDate.now(usageZone);
+		jdbcTemplate.update(ENSURE_DATE_SQL, usageDate);
+		return jdbcTemplate.update(RESERVE_CALL_SQL, usageDate, dailyLimit) == 1;
+	}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\RoomDepartureService.java ===
+
+package com.syu.ccer.service;
+
+import com.syu.ccer.dto.RoomDepartureRequest;
+import com.syu.ccer.dto.RoomDepartureResponse;
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.entity.RoomDepartureLocation;
+import com.syu.ccer.repository.RoomDepartureRepository;
+import com.syu.ccer.repository.RoomMemberRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class RoomDepartureService {
+
+    private final RoomDepartureRepository departureRepository;
+    private final RoomMemberRepository memberRepository;
+    private final RoomService roomService;
+
+    public RoomDepartureService(
+            RoomDepartureRepository departureRepository,
+            RoomMemberRepository memberRepository,
+            RoomService roomService
+    ) {
+        this.departureRepository = departureRepository;
+        this.memberRepository = memberRepository;
+        this.roomService = roomService;
+    }
+
+    // 1. 異쒕컻 ?꾩튂 ????먮뒗 ?섏젙
+    @Transactional
+    public RoomDepartureResponse saveOrUpdate(
+            String roomCode,
+            UUID userId,
+            RoomDepartureRequest request
+    ) {
+        Long roomId = getAuthorizedRoomId(roomCode, userId);
+
+        RoomDepartureLocation location = departureRepository
+                .findByRoomIdAndUserId(roomId, userId)
+                .orElseGet(() -> new RoomDepartureLocation(
+                        roomId,
+                        userId,
+                        request.latitude(),
+                        request.longitude(),
+                        request.address(),
+                        request.placeName()
+                ));
+
+        location.updateLocation(
+                request.latitude(),
+                request.longitude(),
+                request.address(),
+                request.placeName()
+        );
+
+        RoomDepartureLocation saved =
+                departureRepository.saveAndFlush(location);
+
+        return RoomDepartureResponse.from(saved);
+    }
+
+    // 2. 諛??꾩껜 異쒕컻 ?꾩튂 議고쉶
+    @Transactional(readOnly = true)
+    public List<RoomDepartureResponse> findAll(
+            String roomCode,
+            UUID userId
+    ) {
+        Long roomId = getAuthorizedRoomId(roomCode, userId);
+
+        return departureRepository.findByRoomId(roomId)
+                .stream()
+                .map(RoomDepartureResponse::from)
+                .toList();
+    }
+
+    // 3. ??異쒕컻 ?꾩튂 議고쉶
+    @Transactional(readOnly = true)
+    public RoomDepartureResponse findMine(
+            String roomCode,
+            UUID userId
+    ) {
+        Long roomId = getAuthorizedRoomId(roomCode, userId);
+
+        RoomDepartureLocation location =
+                findExisting(roomId, userId);
+
+        return RoomDepartureResponse.from(location);
+    }
+
+    // 4. ??異쒕컻 ?꾩튂 ??젣
+    @Transactional
+    public void delete(
+            String roomCode,
+            UUID userId
+    ) {
+        Long roomId = getAuthorizedRoomId(roomCode, userId);
+
+        RoomDepartureLocation location =
+                findExisting(roomId, userId);
+
+        departureRepository.delete(location);
+    }
+
+    // 5. 諛?議고쉶 諛?李몄뿬 沅뚰븳 寃??
+    private Long getAuthorizedRoomId(
+            String roomCode,
+            UUID userId
+    ) {
+        if (roomCode == null ||
+                !roomCode.matches("[0-9]{6}")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "諛?肄붾뱶??6?먮━ ?レ옄?ъ빞 ?⑸땲??"
+            );
+        }
+
+        Room room;
+
+        try {
+            room = roomService.findRoom(roomCode);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎."
+            );
+        }
+
+        Long roomId = room.getId();
+
+        boolean isMember =
+                memberRepository.existsByRoomIdAndUserId(
+                        roomId,
+                        userId
+                );
+
+        if (!isMember) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "?대떦 諛⑹뿉 李몄뿬???ъ슜?먮쭔 ?댁슜?????덉뒿?덈떎."
+            );
+        }
+
+        return roomId;
+    }
+
+    // 6. ?깅줉??異쒕컻 ?꾩튂 議고쉶
+    private RoomDepartureLocation findExisting(
+            Long roomId,
+            UUID userId
+    ) {
+        return departureRepository
+                .findByRoomIdAndUserId(roomId, userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "?깅줉??異쒕컻 ?꾩튂媛 ?놁뒿?덈떎."
+                ));
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\RoomJoinService.java ===
+
+package com.syu.ccer.service;
+
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.repository.RoomMemberRepository;
+import com.syu.ccer.repository.RoomRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+
+@Service
+public class RoomJoinService {
+
+    private final RoomRepository roomRepository;
+    private final RoomMemberRepository memberRepository;
+
+    public RoomJoinService(
+            RoomRepository roomRepository,
+            RoomMemberRepository memberRepository) {
+
+        this.roomRepository = roomRepository;
+        this.memberRepository = memberRepository;
+    }
+
+    @Transactional
+    public JoinResult joinRoom(String roomCode, UUID userId) {
+
+        if (roomCode == null ||
+                !roomCode.matches("[0-9]{6}")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "諛?肄붾뱶??6?먮━ ?レ옄?ъ빞 ?⑸땲??"
+            );
+        }
+
+        Room room = roomRepository.findByRoomCode(roomCode)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎."
+                        ));
+
+        int inserted = memberRepository.insertIfAbsent(
+                room.getId(), userId
+        );
+
+        return new JoinResult(
+                room.getId(),
+                room.getRoomCode(),
+                inserted == 1
+        );
+    }
+
+    public record JoinResult(
+            Long roomId,
+            String roomCode,
+            boolean newlyJoined
+    ) {}
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\RoomLeaveService.java ===
+package com.syu.ccer.service;
+
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.entity.RoomMember;
+import com.syu.ccer.repository.RoomMemberRepository;
+import com.syu.ccer.repository.RoomRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+@Service
+public class RoomLeaveService {
+
+    private final RoomRepository roomRepository;
+    private final RoomMemberRepository memberRepository;
+
+    public RoomLeaveService(
+            RoomRepository roomRepository,
+            RoomMemberRepository memberRepository
+    ) {
+        this.roomRepository = roomRepository;
+        this.memberRepository = memberRepository;
+    }
+
+    @Transactional
+    public void leaveRoom(String roomCode, UUID userId) {
+        if (userId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "?몄쬆 ?뺣낫媛 ?좏슚?섏? ?딆뒿?덈떎.");
+        }
+
+        if (roomCode == null || !roomCode.matches("[0-9]{6}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "諛?肄붾뱶??6?먮━ ?レ옄?ъ빞 ?⑸땲??");
+        }
+
+        Room room = roomRepository.findByRoomCode(roomCode)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎."));
+
+        if (room.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎.");
+        }
+
+        List<RoomMember> members = memberRepository.findByRoomId(room.getId());
+        boolean isMember = members.stream()
+                .anyMatch(member -> member != null && Objects.equals(member.getUserId(), userId));
+
+        if (!isMember) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "諛?李몄뿬?먭? ?꾨떃?덈떎.");
+        }
+
+        if (Objects.equals(room.getHostUserId(), userId)) {
+            UUID nextHostId = members.stream()
+                    .filter(member -> member != null && !Objects.equals(member.getUserId(), userId))
+                    .min(Comparator.comparing(RoomMember::getId))
+                    .map(RoomMember::getUserId)
+                    .orElse(null);
+
+            room.setHostUserId(nextHostId);
+            roomRepository.save(room);
+        }
+
+        memberRepository.deleteByRoomIdAndUserId(room.getId(), userId);
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\RoomMemberService.java ===
+package com.syu.ccer.service;
+
+import com.syu.ccer.dto.RoomMemberResponse;
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.entity.RoomDepartureLocation;
+import com.syu.ccer.entity.RoomMember;
+import com.syu.ccer.repository.RoomDepartureRepository;
+import com.syu.ccer.repository.RoomMemberRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class RoomMemberService {
+
+    private final RoomService roomService;
+    private final RoomMemberRepository memberRepository;
+    private final RoomDepartureRepository departureRepository;
+    private final JdbcTemplate jdbcTemplate;
+
+    public RoomMemberService(
+            RoomService roomService,
+            RoomMemberRepository memberRepository,
+            RoomDepartureRepository departureRepository,
+            JdbcTemplate jdbcTemplate
+    ) {
+        this.roomService = roomService;
+        this.memberRepository = memberRepository;
+        this.departureRepository = departureRepository;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoomMemberResponse> getMembers(String roomCode, UUID currentUserId) {
+        if (roomCode == null || !roomCode.matches("[0-9]{6}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "諛?肄붾뱶??6?먮━ ?レ옄?ъ빞 ?⑸땲??");
+        }
+
+        Room room;
+        try {
+            room = roomService.findRoom(roomCode);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "議댁옱?섏? ?딅뒗 諛⑹엯?덈떎.");
+        }
+
+        Long roomId = room.getId();
+        if (!memberRepository.existsByRoomIdAndUserId(roomId, currentUserId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "?대떦 諛⑹뿉 李몄뿬???ъ슜?먮쭔 議고쉶?????덉뒿?덈떎.");
+        }
+
+        List<RoomMember> members = memberRepository.findByRoomId(roomId).stream()
+                .sorted(Comparator
+                        .comparing(RoomMember::getJoinedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(RoomMember::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        Map<UUID, RoomDepartureLocation> departureMap = departureRepository.findByRoomId(roomId).stream()
+                .collect(Collectors.toMap(
+                        RoomDepartureLocation::getUserId,
+                        d -> d,
+                        (existing, replacement) -> replacement
+                ));
+
+        Map<UUID, String> displayNameMap = resolveDisplayNames(
+                members.stream().map(RoomMember::getUserId).toList()
+        );
+
+        List<RoomMemberResponse> result = new ArrayList<>();
+        for (int i = 0; i < members.size(); i++) {
+            RoomMember member = members.get(i);
+            UUID memberUserId = member.getUserId();
+            RoomDepartureLocation dep = departureMap.get(memberUserId);
+
+            boolean hasOrigin = dep != null && dep.getLatitude() != null && dep.getLongitude() != null;
+            String address = hasOrigin
+                    ? (dep.getAddress() != null && !dep.getAddress().isBlank() ? dep.getAddress() : dep.getPlaceName())
+                    : null;
+
+            String nickname = displayNameMap.getOrDefault(
+                    memberUserId,
+                    "李몄뿬??" + memberUserId.toString().substring(0, 6)
+            );
+
+            result.add(new RoomMemberResponse(
+                    memberUserId,
+                    nickname,
+                    address,
+                    hasOrigin ? dep.getLatitude() : null,
+                    hasOrigin ? dep.getLongitude() : null,
+                    hasOrigin,
+                    memberUserId.equals(currentUserId),
+                    i == 0
+            ));
+        }
+
+        return result;
+    }
+
+    private Map<UUID, String> resolveDisplayNames(List<UUID> userIds) {
+        Map<UUID, String> names = new HashMap<>();
+        if (userIds.isEmpty()) {
+            return names;
+        }
+
+        String placeholders = userIds.stream().map(id -> "?").collect(Collectors.joining(", "));
+        String sql = """
+                SELECT id,
+                       COALESCE(
+                           NULLIF(TRIM(raw_user_meta_data->>'nickname'), ''),
+                           NULLIF(TRIM(raw_user_meta_data->>'name'), ''),
+                           NULLIF(SPLIT_PART(email, '@', 1), '')
+                       ) AS display_name
+                FROM auth.users
+                WHERE id IN (%s)
+                """.formatted(placeholders);
+
+        try {
+            jdbcTemplate.query(
+                    sql,
+                    ps -> {
+                        for (int i = 0; i < userIds.size(); i++) {
+                            ps.setObject(i + 1, userIds.get(i));
+                        }
+                    },
+                    rs -> {
+                        UUID id = UUID.fromString(rs.getString("id"));
+                        String name = rs.getString("display_name");
+                        if (name != null && !name.isBlank()) {
+                            names.put(id, name);
+                        }
+                    }
+            );
+        } catch (Exception e) {
+            System.out.println("?ъ슜???쒖떆 ?대쫫 議고쉶 ?대갚 ?ъ슜: " + e.getMessage());
+        }
+
+        return names;
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\RoomService.java ===
+package com.syu.ccer.service;
+
+import com.syu.ccer.entity.Room;
+import com.syu.ccer.entity.RoomMember;
+import com.syu.ccer.repository.RoomMemberRepository;
+import com.syu.ccer.repository.RoomRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+@Service
+public class RoomLeaveService {
+
+    private final RoomService roomService;
+    private final RoomRepository roomRepository;
+    private final RoomMemberRepository memberRepository;
+
+    public RoomLeaveService(
+            RoomService roomService,
+            RoomRepository roomRepository,
+            RoomMemberRepository memberRepository
+    ) {
+        this.roomService = roomService;
+        this.roomRepository = roomRepository;
+        this.memberRepository = memberRepository;
+    }
+
+    @Transactional
+    public void leaveRoom(String roomCode, UUID userId) {
+        Room room = roomService.findRoom(roomCode);
+
+        List<RoomMember> members = memberRepository.findByRoomId(room.getId());
+        boolean isMember = members.stream()
+                .anyMatch(member -> member != null && Objects.equals(member.getUserId(), userId));
+
+        if (!isMember) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "諛?李몄뿬?먭? ?꾨떃?덈떎.");
+        }
+
+        memberRepository.deleteByRoomIdAndUserId(room.getId(), userId);
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\service\SupabaseTokenService.java ===
+package com.syu.ccer.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class SupabaseTokenService {
+
+    private final RestClient restClient;
+    private final String publishableKey;
+
+    public SupabaseTokenService(
+            @Value("${supabase.url}") String supabaseUrl,
+            @Value("${supabase.publishable-key}") String publishableKey) {
+
+        this.restClient = RestClient.builder()
+                .baseUrl(supabaseUrl)
+                .build();
+
+        this.publishableKey = publishableKey;
+    }
+
+    public UUID getUserId(String authorization) {
+
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "濡쒓렇?몄씠 ?꾩슂?⑸땲??"
+            );
+        }
+
+        String token = authorization.substring(7).trim();
+
+        if (token.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "?≪꽭???좏겙???놁뒿?덈떎."
+            );
+        }
+
+        try {
+            Map<?, ?> user = restClient.get()
+                    .uri("/auth/v1/user")
+                    .header("apikey", publishableKey)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .body(Map.class);
+
+            if (user == null || !(user.get("id") instanceof String id)) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "?ъ슜???뺣낫瑜??뺤씤?????놁뒿?덈떎."
+                );
+            }
+
+            return UUID.fromString(id);
+
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "?좏슚?섏? ?딆? ?ъ슜??ID ?뺤떇?낅땲??"
+            );
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            System.out.println("Supabase ?몄쬆 ?묐떟 ?곹깭: " + status);
+
+            if (status == 401 || status == 403) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "?좏슚?섏? ?딆? ?몄쬆 ?좏겙?낅땲??"
+                );
+            }
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Supabase ?몄쬆 ?붿껌???ㅽ뙣?덉뒿?덈떎."
+            );
+        } catch (RestClientException e) {
+            System.out.println("Supabase ?몄쬆 ?듭떊 ?ㅻ쪟: " + e.getMessage());
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Supabase ?몄쬆 ?쒕쾭???곌껐?????놁뒿?덈떎."
+            );
+        }
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\util\RoomCodeGenerator.java ===
+
+package com.syu.ccer.util;
+
+import java.security.SecureRandom;
+
+public class RoomCodeGenerator {
+
+    private static final SecureRandom random = new SecureRandom();
+
+    public static String generate() {
+        int number = random.nextInt(900000) + 100000;
+        return String.valueOf(number);
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\ccer\src\main\java\com\syu\ccer\validation\SignupValidation.java ===
+package com.syu.ccer.validation;
+
+import java.util.regex.Pattern;
+
+public class SignupValidation {
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+        "^[a-zA-Z0-9_%+-]+(?:\\.[a-zA-Z0-9_%+-]+)*@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*\\.[a-zA-Z]{2,}$"
+    );
+
+    private static final Pattern PASSWORD_CHAR_PATTERN = Pattern.compile(
+        "^[\\x21-\\x7E]+$"
+    );
+
+    private static final Pattern UPPERCASE = Pattern.compile("[A-Z]");
+    private static final Pattern LOWERCASE = Pattern.compile("[a-z]");
+    private static final Pattern NUMBER = Pattern.compile("[0-9]");
+    private static final Pattern SPECIAL = Pattern.compile("[!\"#$%&'()*+,\\-./:;<=>?@\\[\\\\\\]^_`{|}~]");
+
+    public static boolean validateEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return false;
+        }
+        return EMAIL_PATTERN.matcher(email.trim()).matches();
+    }
+    public static boolean validatePassword(String password) {
+        if (password == null || password.length() < 8 || password.length() > 20) {
+            return false;
+        }
+        if (!PASSWORD_CHAR_PATTERN.matcher(password).matches()) {
+            return false;
+        }
+        int count = 0;
+
+        if (UPPERCASE.matcher(password).find()) count++;
+        if (LOWERCASE.matcher(password).find()) count++;
+        if (NUMBER.matcher(password).find()) count++;
+        if (SPECIAL.matcher(password).find()) count++;
+
+        return count >= 2;
+    }
+
+}
+

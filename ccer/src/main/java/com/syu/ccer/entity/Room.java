@@ -1,4 +1,3 @@
-
 package com.syu.ccer.entity;
 
 import jakarta.persistence.*;

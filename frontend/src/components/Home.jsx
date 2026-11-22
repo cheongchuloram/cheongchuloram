@@ -93,15 +93,28 @@ export default function Home({
             return;
         }
 
+        if (!accessToken) {
+            showError("방 생성에는 로그인이 필요합니다.");
+            return;
+        }
+
         setLoading(true);
         setMessage("");
 
         try {
             const response = await fetch(`${API_URL}/api/rooms`, {
                 method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ title }),
             });
 
             if (!response.ok) {
+                if (response.status === 401) {
+                    throw new Error("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+                }
                 throw new Error("방 생성에 실패했습니다.");
             }
 
@@ -111,32 +124,13 @@ export default function Home({
                 throw new Error("방 코드를 확인할 수 없습니다.");
             }
 
-            let roomId = null;
-            if (accessToken) {
-                const joinResponse = await fetch(
-                    `${API_URL}/api/rooms/${result.roomCode}/join`,
-                    {
-                        method: "POST",
-                        headers: {
-                            Authorization: `Bearer ${accessToken}`,
-                        },
-                    }
-                );
-
-                if (joinResponse.ok) {
-                    const joinResult = await joinResponse.json();
-                    roomId = joinResult.roomId ?? null;
-                }
-            }
-
             onEnterRoom?.({
-                roomId,
+                roomId: result.roomId ?? null,
                 code: result.roomCode,
-                title,
+                title: result.title ?? title,
                 created: true,
             });
 
-            showInfo(`방이 생성되었습니다. 초대 코드: ${result.roomCode}`);
             setRoomTitle("");
         } catch (error) {
             showError(error.message || "오류가 발생했습니다.");

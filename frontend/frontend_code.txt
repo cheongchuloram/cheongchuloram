@@ -1,0 +1,6055 @@
+﻿=== C:\Cap\JJin\cheongchuloram\frontend\src\components\AppointmentModal.jsx ===
+import { useEffect, useMemo, useState } from "react";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+function formatDateTime(isoString) {
+    if (!isoString) return "";
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return isoString;
+    return date.toLocaleString("ko-KR", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
+
+function toDefaultLocalInput() {
+    const now = new Date(Date.now() + 60 * 60 * 1000);
+    now.setMinutes(0, 0, 0);
+    const offset = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+}
+
+export default function AppointmentModal({
+                                             isOpen,
+                                             onClose,
+                                             roomCode,
+                                             roomTitle,
+                                             accessToken,
+                                             meetingPoints = [],
+                                             selectedPlace = null,
+                                             appointments = [],
+                                             onAppointmentCreated,
+                                         }) {
+    const candidatePlaces = useMemo(() => {
+        const list = [];
+
+        if (Array.isArray(meetingPoints)) {
+            meetingPoints.forEach((pt, idx) => {
+                const name = pt.stationName || pt.name || pt.placeName || `異붿쿇 吏??${idx + 1}`;
+                const lat = Number(pt.lat ?? pt.latitude);
+                const lng = Number(pt.lng ?? pt.longitude);
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    list.push({
+                        key: `rec-${idx}-${name}`,
+                        placeName: name,
+                        address: pt.address || pt.line || "異붿쿇 以묎컙 吏??,
+                        latitude: lat,
+                        longitude: lng,
+                    });
+                }
+            });
+        }
+
+        if (
+            selectedPlace &&
+            selectedPlace.lat != null &&
+            selectedPlace.lng != null &&
+            Number.isFinite(Number(selectedPlace.lat)) &&
+            Number.isFinite(Number(selectedPlace.lng))
+        ) {
+            const selName = selectedPlace.placeName || selectedPlace.name || selectedPlace.address || "?좏깮???꾩튂";
+            const exists = list.some(
+                (item) =>
+                    Math.abs(item.latitude - Number(selectedPlace.lat)) < 0.0001 &&
+                    Math.abs(item.longitude - Number(selectedPlace.lng)) < 0.0001
+            );
+            if (!exists) {
+                list.unshift({
+                    key: "selected-place",
+                    placeName: selName,
+                    address: selectedPlace.address || "吏?꾩뿉???좏깮???꾩튂",
+                    latitude: Number(selectedPlace.lat),
+                    longitude: Number(selectedPlace.lng),
+                });
+            }
+        }
+
+        return list;
+    }, [meetingPoints, selectedPlace]);
+
+    const [selectedKey, setSelectedKey] = useState("");
+    const [customPlaceName, setCustomPlaceName] = useState("");
+    const [dateTimeLocal, setDateTimeLocal] = useState(toDefaultLocalInput);
+    const [memo, setMemo] = useState("");
+    const [step, setStep] = useState("form"); // "form" | "confirm"
+    const [submitting, setSubmitting] = useState(false);
+    const [errorMsg, setErrorMsg] = useState("");
+
+    useEffect(() => {
+        if (!isOpen) return;
+        setStep("form");
+        setErrorMsg("");
+        if (candidatePlaces.length > 0) {
+            setSelectedKey(candidatePlaces[0].key);
+            setCustomPlaceName(candidatePlaces[0].placeName);
+        } else {
+            setSelectedKey("");
+            setCustomPlaceName("");
+        }
+    }, [isOpen, candidatePlaces]);
+
+    if (!isOpen) return null;
+
+    const chosenCandidate = candidatePlaces.find((p) => p.key === selectedKey) || null;
+    const finalPlaceName = (customPlaceName || chosenCandidate?.placeName || "").trim();
+    const finalAddress = chosenCandidate?.address || "?쒖슱?밸퀎??;
+    const finalLat = chosenCandidate?.latitude ?? 37.543;
+    const finalLng = chosenCandidate?.longitude ?? 127.074;
+
+    const handleGoConfirm = (e) => {
+        e.preventDefault();
+        setErrorMsg("");
+
+        if (!finalPlaceName) {
+            setErrorMsg("?쎌냽 ?μ냼紐낆쓣 ?낅젰?댁＜?몄슂.");
+            return;
+        }
+        if (!dateTimeLocal) {
+            setErrorMsg("?쎌냽 ?좎쭨? ?쒓컙???좏깮?댁＜?몄슂.");
+            return;
+        }
+
+        setStep("confirm");
+    };
+
+    const handleConfirmSubmit = async () => {
+        if (!roomCode || !accessToken) {
+            setErrorMsg("諛??뺣낫 ?먮뒗 濡쒓렇???몄쬆 ?뺣낫媛 ?놁뒿?덈떎.");
+            return;
+        }
+
+        setSubmitting(true);
+        setErrorMsg("");
+
+        try {
+            const scheduledIso = new Date(dateTimeLocal).toISOString();
+            const response = await fetch(`${API_URL}/api/rooms/${roomCode}/appointments`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({
+                    placeName: finalPlaceName,
+                    address: finalAddress,
+                    latitude: finalLat,
+                    longitude: finalLng,
+                    scheduledAt: scheduledIso,
+                    memo: memo.trim() || null,
+                }),
+            });
+
+            if (!response.ok) {
+                const text = await response.text();
+                throw new Error(text || `?쎌냽 ?앹꽦 ?ㅽ뙣 (${response.status})`);
+            }
+
+            const created = await response.json();
+            onAppointmentCreated?.(created);
+            setMemo("");
+            setStep("form");
+            onClose?.();
+        } catch (err) {
+            setErrorMsg(err.message || "?쎌냽 ?앹꽦 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <div
+            style={{
+                position: "fixed",
+                inset: 0,
+                backgroundColor: "rgba(15, 23, 42, 0.55)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                zIndex: 1000,
+                padding: "16px",
+            }}
+        >
+            <div
+                style={{
+                    width: "100%",
+                    maxWidth: "480px",
+                    maxHeight: "88vh",
+                    overflowY: "auto",
+                    backgroundColor: "#ffffff",
+                    borderRadius: "16px",
+                    padding: "24px",
+                    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
+                }}
+            >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                    <div>
+                        <h3 style={{ margin: 0, fontSize: "19px", color: "#0f172a" }}>
+                            {step === "form" ? "?쎌냽 留뚮뱾湲? : "?쎌냽 ?댁슜 ?뺤씤"}
+                        </h3>
+                        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+                            {roomTitle} 쨌 肄붾뱶 {roomCode}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        style={{
+                            border: "none",
+                            background: "#f1f5f9",
+                            borderRadius: "8px",
+                            padding: "6px 10px",
+                            cursor: "pointer",
+                            fontWeight: "bold",
+                        }}
+                    >
+                        ?リ린
+                    </button>
+                </div>
+
+                {appointments.length > 0 && (
+                    <div
+                        style={{
+                            backgroundColor: "#f8fafc",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "12px",
+                            padding: "12px 14px",
+                            marginBottom: "18px",
+                        }}
+                    >
+                        <div style={{ fontSize: "13px", fontWeight: 700, color: "#1e293b", marginBottom: "8px" }}>
+                            ?뺤젙??諛??쎌냽 ({appointments.length}嫄?
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                            {appointments.map((apt) => (
+                                <div
+                                    key={apt.id}
+                                    style={{
+                                        backgroundColor: "#ffffff",
+                                        border: "1px solid #e2e8f0",
+                                        borderRadius: "10px",
+                                        padding: "10px 12px",
+                                        fontSize: "13px",
+                                    }}
+                                >
+                                    <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                                        ?뱧 {apt.placeName}
+                                    </div>
+                                    <div style={{ color: "#475569", marginTop: "2px" }}>
+                                        ?븩 {formatDateTime(apt.scheduledAt)}
+                                    </div>
+                                    {apt.address && (
+                                        <div style={{ color: "#64748b", fontSize: "12px", marginTop: "2px" }}>
+                                            {apt.address}
+                                        </div>
+                                    )}
+                                    {apt.memo && (
+                                        <div style={{ color: "#334155", marginTop: "4px" }}>
+                                            ?뱷 {apt.memo}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {step === "form" ? (
+                    <form onSubmit={handleGoConfirm} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                        {candidatePlaces.length > 0 && (
+                            <div>
+                                <label style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
+                                    ?꾨낫 ?μ냼?먯꽌 ?좏깮
+                                </label>
+                                <select
+                                    value={selectedKey}
+                                    onChange={(e) => {
+                                        const nextKey = e.target.value;
+                                        setSelectedKey(nextKey);
+                                        const found = candidatePlaces.find((p) => p.key === nextKey);
+                                        if (found) setCustomPlaceName(found.placeName);
+                                    }}
+                                    style={{
+                                        width: "100%",
+                                        padding: "10px 12px",
+                                        borderRadius: "10px",
+                                        border: "1px solid #cbd5e1",
+                                        fontSize: "14px",
+                                    }}
+                                >
+                                    {candidatePlaces.map((p) => (
+                                        <option key={p.key} value={p.key}>
+                                            {p.placeName} ({p.address})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div>
+                            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
+                                ?쎌냽 ?μ냼紐?*
+                            </label>
+                            <input
+                                type="text"
+                                value={customPlaceName}
+                                onChange={(e) => setCustomPlaceName(e.target.value)}
+                                placeholder="?? 嫄대??낃뎄??2踰?異쒓뎄 ??
+                                style={{
+                                    width: "100%",
+                                    padding: "10px 12px",
+                                    borderRadius: "10px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "14px",
+                                    boxSizing: "border-box",
+                                }}
+                            />
+                        </div>
+
+                        <div>
+                            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
+                                ?쎌냽 ?좎쭨 諛??쒓컙 *
+                            </label>
+                            <input
+                                type="datetime-local"
+                                value={dateTimeLocal}
+                                onChange={(e) => setDateTimeLocal(e.target.value)}
+                                style={{
+                                    width: "100%",
+                                    padding: "10px 12px",
+                                    borderRadius: "10px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "14px",
+                                    boxSizing: "border-box",
+                                }}
+                            />
+                        </div>
+
+                        <div>
+                            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
+                                硫붾え (?좏깮)
+                            </label>
+                            <textarea
+                                rows={3}
+                                value={memo}
+                                onChange={(e) => setMemo(e.target.value)}
+                                placeholder="紐⑥엫 紐⑹쟻?대굹 以鍮꾨Ъ ?깆쓣 ?④꺼二쇱꽭??"
+                                style={{
+                                    width: "100%",
+                                    padding: "10px 12px",
+                                    borderRadius: "10px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "14px",
+                                    resize: "vertical",
+                                    boxSizing: "border-box",
+                                }}
+                            />
+                        </div>
+
+                        {errorMsg && (
+                            <p style={{ margin: 0, color: "#dc2626", fontSize: "13px", fontWeight: 600 }}>
+                                {errorMsg}
+                            </p>
+                        )}
+
+                        <button
+                            type="submit"
+                            style={{
+                                width: "100%",
+                                padding: "12px",
+                                backgroundColor: "#2563eb",
+                                color: "#ffffff",
+                                border: "none",
+                                borderRadius: "10px",
+                                fontSize: "14px",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                            }}
+                        >
+                            ?쎌냽 ?댁슜 ?뺤씤?섍린
+                        </button>
+                    </form>
+                ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                        <div
+                            style={{
+                                backgroundColor: "#eff6ff",
+                                border: "1px solid #bfdbfe",
+                                borderRadius: "12px",
+                                padding: "16px",
+                                fontSize: "14px",
+                                lineHeight: 1.6,
+                            }}
+                        >
+                            <div><strong>?μ냼:</strong> {finalPlaceName}</div>
+                            <div><strong>二쇱냼/?덈궡:</strong> {finalAddress}</div>
+                            <div><strong>?쇱떆:</strong> {formatDateTime(new Date(dateTimeLocal).toISOString())}</div>
+                            <div><strong>硫붾え:</strong> {memo.trim() || "?놁쓬"}</div>
+                        </div>
+
+                        {errorMsg && (
+                            <p style={{ margin: 0, color: "#dc2626", fontSize: "13px", fontWeight: 600 }}>
+                                {errorMsg}
+                            </p>
+                        )}
+
+                        <div style={{ display: "flex", gap: "10px" }}>
+                            <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => setStep("form")}
+                                style={{
+                                    flex: 1,
+                                    padding: "12px",
+                                    backgroundColor: "#e2e8f0",
+                                    color: "#0f172a",
+                                    border: "none",
+                                    borderRadius: "10px",
+                                    fontSize: "14px",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                ?섏젙?섍린
+                            </button>
+                            <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={handleConfirmSubmit}
+                                style={{
+                                    flex: 1,
+                                    padding: "12px",
+                                    backgroundColor: "#16a34a",
+                                    color: "#ffffff",
+                                    border: "none",
+                                    borderRadius: "10px",
+                                    fontSize: "14px",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                {submitting ? "???以?.." : "?쎌냽 ?뺤젙?섍린"}
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\Home.css ===
+
+.oj-home {
+    min-height: 100vh;
+    background: #f8f9fc;
+    color: #303030;
+    font-family: "Pretendard", "Noto Sans KR", Arial, sans-serif;
+    padding: 30px 24px 60px;
+    box-sizing: border-box;
+}
+
+.oj-home * {
+    box-sizing: border-box;
+}
+
+.oj-home-nav {
+    display: flex;
+    justify-content: center;
+    margin: 0 auto 30px;
+    max-width: 520px;
+}
+
+.oj-home-tab {
+    width: 170px;
+    height: 40px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #222;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.oj-home-tab.active {
+    border-bottom-color: #4c63e6;
+}
+
+.oj-home-layout {
+    width: 100%;
+    max-width: 670px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+}
+
+.oj-home-layout h2 {
+    margin: 0 0 34px;
+    color: #3d54bf;
+    font-size: 23px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.oj-home-left {
+    padding-right: 40px;
+    border-right: 1px solid #e2e4ea;
+}
+
+.oj-home-right {
+    min-width: 0;
+}
+
+.oj-home-join label,
+.oj-home-create label {
+    display: block;
+    margin-bottom: 9px;
+    font-size: 13px;
+}
+
+.oj-code-inputs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 26px;
+}
+
+.oj-code-inputs input {
+    width: 100%;
+    min-width: 0;
+    height: 45px;
+    padding: 0;
+    text-align: center;
+    background: white;
+    border: 1px solid #e6e6e6;
+    border-radius: 10px;
+    font-size: 24px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+}
+
+.oj-code-inputs input:focus {
+    border-color: #87a5ff;
+    outline: 1px solid #87a5ff;
+}
+
+.oj-home-primary {
+    width: 100%;
+    height: 37px;
+    border: none;
+    border-radius: 10px;
+    background: #4c63e6;
+    color: white;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.oj-home-primary:hover:not(:disabled) {
+    background: #3952d0;
+}
+
+.oj-home-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.oj-home-separator {
+    height: 1px;
+    background: #e4e5e9;
+    margin: 11px 0 26px;
+}
+
+.oj-home-create h2 {
+    margin-bottom: 26px;
+}
+
+.oj-required {
+    color: #e57373;
+}
+
+.oj-home-create > input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    background: #fff;
+    border: 1px solid #e6e6e6;
+    border-radius: 10px;
+    outline-color: #87a5ff;
+    margin-bottom: 20px;
+}
+
+.oj-home-create > input::placeholder {
+    color: #aaa;
+}
+
+.oj-recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 0 6px 8px 0;
+}
+
+.oj-recent-card {
+    background: #fff;
+    border: 1px solid #ececec;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.11);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.oj-recent-details {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+.oj-recent-details strong {
+    font-size: 16px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oj-recent-details span {
+    font-size: 10px;
+    color: #888;
+    white-space: nowrap;
+}
+
+.oj-recent-empty {
+    padding: 35px 14px;
+    background: #fff;
+    border: 1px solid #ececec;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.oj-recent-empty p {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.oj-recent-empty span {
+    display: block;
+    color: #888;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.oj-home-message {
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 16px;
+}
+
+.oj-home-message.error {
+    color: #d93636;
+}
+
+.oj-home-message.info {
+    color: #3d54bf;
+}
+
+@media (max-width: 650px) {
+    .oj-home {
+        padding: 20px 18px 40px;
+    }
+
+    .oj-home-layout {
+        max-width: 400px;
+        grid-template-columns: 1fr;
+        gap: 36px;
+    }
+
+    .oj-home-left {
+        padding-right: 0;
+        border-right: none;
+        padding-bottom: 28px;
+        border-bottom: 1px solid #e2e4ea;
+    }
+
+    .oj-home-layout h2 {
+        margin-bottom: 26px;
+    }
+
+    .oj-recent-list {
+        max-height: 400px;
+    }
+}
+
+.oj-home {
+    color: #222222;
+}
+
+.oj-home h2,
+.oj-home label,
+.oj-home p,
+.oj-home span,
+.oj-home strong,
+.oj-home-tab {
+    color: #222222;
+}
+
+.oj-home input {
+    color: #222222;
+    background-color: #ffffff;
+}
+
+.oj-home input::placeholder {
+    color: #888888;
+}
+
+.oj-home-primary {
+    color: #ffffff;
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\Home.jsx ===
+import { useState } from "react";
+import "./Home.css";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+export default function Home({
+                                 accessToken = null,
+                                 recentRooms = [],
+                                 onEnterRoom,
+                                 onMyPage,
+                             }) {
+    const [inviteCode, setInviteCode] = useState("");
+    const [roomTitle, setRoomTitle] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [message, setMessage] = useState("");
+    const [messageType, setMessageType] = useState("error");
+
+    const showError = (text) => {
+        setMessageType("error");
+        setMessage(text);
+    };
+
+    const showInfo = (text) => {
+        setMessageType("info");
+        setMessage(text);
+    };
+
+    const requestJoin = async (code) => {
+        if (!/^\d{6}$/.test(code)) {
+            showError("珥덈? 肄붾뱶???レ옄 6?먮━?ъ빞 ?⑸땲??");
+            return;
+        }
+
+        if (!accessToken) {
+            showError("諛?李몄뿬?먮뒗 濡쒓렇?몄씠 ?꾩슂?⑸땲??");
+            return;
+        }
+
+        setLoading(true);
+        setMessage("");
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms/${code}/join`, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (!response.ok) {
+                if (response.status === 400) {
+                    throw new Error("珥덈? 肄붾뱶 ?뺤떇???뺤씤?댁＜?몄슂.");
+                }
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error("濡쒓렇???몄쬆???꾩슂?⑸땲??");
+                }
+                if (response.status === 404) {
+                    throw new Error("議댁옱?섏? ?딅뒗 諛⑹엯?덈떎.");
+                }
+                throw new Error("諛?李몄뿬 ?붿껌???ㅽ뙣?덉뒿?덈떎.");
+            }
+
+            const result = await response.json();
+
+            if (result.joined !== true) {
+                throw new Error("諛?李몄뿬 寃곌낵瑜??뺤씤?????놁뒿?덈떎.");
+            }
+
+            onEnterRoom?.({
+                roomId: result.roomId,
+                code: result.roomCode,
+                newlyJoined: result.newlyJoined,
+            });
+        } catch (error) {
+            showError(error.message || "?ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleJoin = () => requestJoin(inviteCode);
+
+    const handleCreate = async () => {
+        const title = roomTitle.trim();
+
+        if (!title) {
+            showError("諛??쒕ぉ???낅젰?댁＜?몄슂.");
+            return;
+        }
+
+        if (title.length > 50) {
+            showError("諛??쒕ぉ? 50???댄븯濡??낅젰?댁＜?몄슂.");
+            return;
+        }
+
+        setLoading(true);
+        setMessage("");
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms`, {
+                method: "POST",
+            });
+
+            if (!response.ok) {
+                throw new Error("諛??앹꽦???ㅽ뙣?덉뒿?덈떎.");
+            }
+
+            const result = await response.json();
+
+            if (!result.roomCode) {
+                throw new Error("諛?肄붾뱶瑜??뺤씤?????놁뒿?덈떎.");
+            }
+
+            let roomId = null;
+            if (accessToken) {
+                const joinResponse = await fetch(
+                    `${API_URL}/api/rooms/${result.roomCode}/join`,
+                    {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${accessToken}`,
+                        },
+                    }
+                );
+
+                if (joinResponse.ok) {
+                    const joinResult = await joinResponse.json();
+                    roomId = joinResult.roomId ?? null;
+                }
+            }
+
+            onEnterRoom?.({
+                roomId,
+                code: result.roomCode,
+                title,
+                created: true,
+            });
+
+            showInfo(`諛⑹씠 ?앹꽦?섏뿀?듬땲?? 珥덈? 肄붾뱶: ${result.roomCode}`);
+            setRoomTitle("");
+        } catch (error) {
+            showError(error.message || "?ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleCodeChange = (index, value) => {
+        const digit = value.replace(/\D/g, "").slice(-1);
+        const chars = inviteCode.padEnd(6, " ").split("");
+
+        chars[index] = digit || " ";
+        setInviteCode(chars.join("").trimEnd());
+        setMessage("");
+
+        if (digit && index < 5) {
+            document.getElementById(`oj-code-${index + 1}`)?.focus();
+        }
+    };
+
+    const handleCodeKeyDown = (index, event) => {
+        if (event.key === "Backspace") {
+            const chars = inviteCode.padEnd(6, " ").split("");
+
+            if (!chars[index]?.trim() && index > 0) {
+                chars[index - 1] = " ";
+                setInviteCode(chars.join("").trimEnd());
+                document.getElementById(`oj-code-${index - 1}`)?.focus();
+            }
+        }
+    };
+
+    const handleCodePaste = (event) => {
+        event.preventDefault();
+
+        const pasted = event.clipboardData
+            .getData("text")
+            .replace(/\D/g, "")
+            .slice(0, 6);
+
+        setInviteCode(pasted);
+        document.getElementById(`oj-code-${Math.min(pasted.length, 5)}`)?.focus();
+    };
+
+    return (
+        <div className="oj-home">
+            <nav className="oj-home-nav">
+                <button className="oj-home-tab active" type="button">
+                    ??
+                </button>
+                <button
+                    className="oj-home-tab"
+                    type="button"
+                    onClick={onMyPage}
+                >
+                    留덉씠?섏씠吏
+                </button>
+            </nav>
+
+            <main className="oj-home-layout">
+                <section className="oj-home-left">
+                    <h2>紐⑥엫諛?李몄뿬?섍린</h2>
+
+                    <div className="oj-home-join">
+                        <label>珥덈? 肄붾뱶媛 ?덉쑝?좉???</label>
+
+                        <div className="oj-code-inputs">
+                            {Array.from({ length: 6 }).map((_, index) => (
+                                <input
+                                    key={index}
+                                    id={`oj-code-${index}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={1}
+                                    value={inviteCode[index]?.trim() || ""}
+                                    onChange={(event) =>
+                                        handleCodeChange(index, event.target.value)
+                                    }
+                                    onKeyDown={(event) =>
+                                        handleCodeKeyDown(index, event)
+                                    }
+                                    onPaste={handleCodePaste}
+                                    aria-label={`珥덈? 肄붾뱶 ${index + 1}踰덉㎏ ?レ옄`}
+                                    disabled={loading}
+                                />
+                            ))}
+                        </div>
+
+                        <button
+                            className="oj-home-primary"
+                            onClick={handleJoin}
+                            disabled={loading || inviteCode.length !== 6}
+                            type="button"
+                        >
+                            {loading ? "泥섎━ 以?.." : "肄붾뱶濡??낆옣?섍린"}
+                        </button>
+                    </div>
+
+                    <div className="oj-home-separator" />
+
+                    <section className="oj-home-create">
+                        <h2>??諛?留뚮뱾湲?/h2>
+
+                        <label htmlFor="oj-room-title">
+                            諛??쒕ぉ <span className="oj-required">*</span>
+                        </label>
+
+                        <input
+                            id="oj-room-title"
+                            type="text"
+                            value={roomTitle}
+                            onChange={(event) => {
+                                setRoomTitle(event.target.value);
+                                setMessage("");
+                            }}
+                            placeholder="type here..."
+                            maxLength={50}
+                            disabled={loading}
+                        />
+
+                        <button
+                            className="oj-home-primary"
+                            onClick={handleCreate}
+                            disabled={loading || !roomTitle.trim()}
+                            type="button"
+                        >
+                            ?덈줈??紐⑥엫 ?앹꽦?섍린
+                        </button>
+                    </section>
+
+                    {message && (
+                        <p className={`oj-home-message ${messageType}`} role="status">
+                            {message}
+                        </p>
+                    )}
+                </section>
+
+                <section className="oj-home-right">
+                    <h2>?댁쟾 諛?李몄뿬?섍린</h2>
+
+                    <div className="oj-recent-list">
+                        {recentRooms.length === 0 ? (
+                            <div className="oj-recent-empty">
+                                <p>?꾩쭅 李몄뿬??紐⑥엫諛⑹씠 ?놁뒿?덈떎.</p>
+                                <span>
+                                    濡쒓렇??諛?理쒓렐 李몄뿬 諛?議고쉶 API ?곕룞 ??
+                                    ?닿납??紐⑸줉???쒖떆?⑸땲??
+                                </span>
+                            </div>
+                        ) : (
+                            recentRooms.map((room) => (
+                                <article
+                                    className="oj-recent-card"
+                                    key={room.roomId ?? room.roomCode}
+                                >
+                                    <div className="oj-recent-details">
+                                        <strong>
+                                            {room.title || "?대쫫 ?녿뒗 紐⑥엫"}
+                                        </strong>
+                                        <span>李몄뿬肄붾뱶: {room.roomCode}</span>
+                                    </div>
+
+                                    <button
+                                        className="oj-home-primary"
+                                        type="button"
+                                        onClick={() => requestJoin(room.roomCode)}
+                                        disabled={loading}
+                                    >
+                                        ?낆옣?섍린
+                                    </button>
+                                </article>
+                            ))
+                        )}
+                    </div>
+                </section>
+            </main>
+        </div>
+    );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\LocationModal.css ===
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal {
+  position: relative;
+  width: 326px;
+  padding: 56px 42px 40px;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+.back {
+  position: absolute;
+  top: 56px;
+  left: 40px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+}
+.modal-title { margin: 0; text-align: center; font-size: 24px; font-weight: 800; color: #3b50c9; }
+.modal-sub { margin: 8px 0 15px; text-align: center; font-size: 12px; font-weight: 700; color: #333; }
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #e3e3e3;
+  border-radius: 18px;
+}
+.search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #333333;
+  caret-color: #318AFF;
+  font-size: 12px;
+  font-family: inherit;
+}
+.mini-map {
+  position: relative;
+  width: 100%;
+  height: 145px;
+  margin-top: 16px;
+  border-radius: 10px;
+  background: #e7eadf;
+  overflow: hidden;
+}
+.mini-pin { position: absolute; top: 60px; left: 115px; }
+.btn-confirm {
+  width: 100%;
+  height: 36px;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: #4a63e0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.modal .btn-currentlocation{
+  width: 100%;
+  height: 36px;
+  margin-top: 0px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid #83B6F9;
+  background: #e2eeff;
+  color: #4575dc;
+  font-size: 12px;
+  font-weight: 700;
+}
+.location-error {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #d93025;
+}
+
+.location-address {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: #333;
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\LocationModal.jsx ===
+import { useState, useEffect, useRef } from "react";
+import { searchPlacesByKeyword, getAddressFromCoords, loadKakaoMaps } from "../services/kakaoMapService";
+import "./LocationModal.css";
+import { validateSeoulLocation } from "../utils/seoulRange";
+import { resolveDefaultAddressOrigin } from "../services/originService";
+
+export default function LocationModal({ onClose, onConfirm, setPlaces }) {
+  const [keyword, setKeyword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [locationData, setLocationData] = useState(null); // { lat, lng, address }
+
+  const miniMapRef = useRef(null); // 誘몃땲 吏??DOM 李몄“
+  const miniMapInstanceRef = useRef(null);
+  const miniMarkerRef = useRef(null);
+
+  // 1. 誘몃땲 吏??珥덇린??(紐⑤떖???????ㅽ뻾)
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initMiniMap() {
+      try {
+        const kakao = await loadKakaoMaps();
+        if (cancelled || !miniMapRef.current) return;
+
+        // 湲곕낯 ?꾩튂 (?쒖슱 以묒떖 ?먮뒗 湲곕낯 醫뚰몴)
+        const defaultLat = locationData?.lat || 37.566826;
+        const defaultLng = locationData?.lng || 126.978656;
+
+        const options = {
+          center: new kakao.maps.LatLng(defaultLat, defaultLng),
+          level: 3,
+        };
+
+        const map = new kakao.maps.Map(miniMapRef.current, options);
+        miniMapInstanceRef.current = map;
+
+        // 珥덇린 留덉빱 ?쒖떆
+        updateMiniMapMarker(defaultLat, defaultLng, kakao, map);
+      } catch (err) {
+        console.error("誘몃땲 吏??濡쒕뱶 ?ㅽ뙣:", err);
+      }
+    }
+
+    initMiniMap();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 誘몃땲 吏??留덉빱 ?낅뜲?댄듃 諛?以묒떖 ?대룞 ?⑥닔
+  const updateMiniMapMarker = (lat, lng, kakaoInstance, mapInstance) => {
+    const kakao = kakaoInstance || window.kakao;
+    const map = mapInstance || miniMapInstanceRef.current;
+    if (!map || !kakao) return;
+
+    const moveLatLon = new kakao.maps.LatLng(lat, lng);
+
+    // 湲곗〈 留덉빱 ?쒓굅
+    if (miniMarkerRef.current) {
+      miniMarkerRef.current.setMap(null);
+    }
+
+    // ??留덉빱 ?앹꽦
+    const marker = new kakao.maps.Marker({
+      position: moveLatLon,
+      map: map,
+    });
+    miniMarkerRef.current = marker;
+
+    // 吏??以묒떖 ?대룞
+    map.setCenter(moveLatLon);
+  };
+
+  // 2. "?꾩옱 ?꾩튂濡??ㅼ젙?섍린" 踰꾪듉 ?대┃ ???ㅽ뻾
+  const handleCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      alert("??釉뚮씪?곗????꾩튂 ?뺣낫瑜?吏?먰븯吏 ?딆뒿?덈떎. ?μ냼瑜?寃?됲븯嫄곕굹 吏?꾩뿉??吏곸젒 吏?뺥빐 二쇱꽭??");
+      return;
+    }
+
+    setLoading(true);
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+
+          try {
+            // ?쒖슱 踰붿쐞 寃利?(二쇱냼???꾨옒?먯꽌 議고쉶?섎?濡?醫뚰몴留?癒쇱? ?뺤씤)
+            const check = await validateSeoulLocation({ lat, lng });
+            if (!check.ok) {
+              alert(check.message);
+              return; // ?쒖슱 諛뽰씠硫??좏깮?섏? ?딅뒗??
+            }
+
+            let address;
+            try {
+              address = await getAddressFromCoords(lat, lng);
+            } catch {
+              address = "?꾩옱 ?꾩튂";
+            }
+
+            // 異쒕컻吏濡?諛붾줈 ??ν븯吏 ?딄퀬 ?좏깮留??쒕떎 (??μ? "?ㅼ젙 ?꾨즺" ??MapScreen?먯꽌)
+            setLocationData({ lat, lng, address });
+            updateMiniMapMarker(lat, lng);
+
+            if (address !== "?꾩옱 ?꾩튂") {
+              alert(`?꾩옱 ?꾩튂媛 ?좏깮?섏뿀?듬땲?? ${address}`);
+            }
+          } finally {
+            setLoading(false);
+          }
+        },
+        (error) => {
+          setLoading(false);
+          console.warn("?꾩튂 ?뺣낫瑜?媛?몄삤吏 紐삵뻽?듬땲??", error);
+
+          // ?泥?醫뚰몴(?쒖슱?쒖껌)瑜?異쒕컻吏濡???ν븯吏 ?딅뒗?? ?덈궡留??섍퀬 吏곸젒 吏?뺤쓣 ?좊룄?쒕떎.
+          const messages = {
+            1: "?꾩튂 沅뚰븳??嫄곕??섏뿀?듬땲?? 釉뚮씪?곗? ?ㅼ젙?먯꽌 ?덉슜?섍굅?? ?꾨옒?먯꽌 ?μ냼瑜?寃?됲빐 吏곸젒 吏?뺥빐 二쇱꽭??",
+            2: "?꾩옱 ?꾩튂瑜??뺤씤?????놁뒿?덈떎. GPS쨌?ㅽ듃?뚰겕瑜??뺤씤?섍굅???μ냼瑜?寃?됲빐 吏?뺥빐 二쇱꽭??",
+            3: "?꾩튂 ?뺤씤 ?쒓컙??珥덇낵?섏뿀?듬땲?? ?ㅼ떆 ?쒕룄?섍굅???μ냼瑜?寃?됲빐 吏?뺥빐 二쇱꽭??",
+          };
+          alert(messages[error.code] ?? messages[2]);
+        },
+        { timeout: 10000, enableHighAccuracy: true }
+    );
+  };
+
+  // "湲곕낯 二쇱냼濡??ㅼ젙?섍린" 踰꾪듉 ?대┃ ???ㅽ뻾
+  const handleDefaultAddress = async () => {
+    setLoading(true);
+    try {
+      const result = await resolveDefaultAddressOrigin();
+      if (!result.ok) {
+        alert(result.message);
+        return; // 異쒕컻吏瑜??좏깮?섏? ?딅뒗??
+      }
+
+      const { lat, lng, address } = result.origin;
+      // ?꾩옱 ?꾩튂? 媛숈? 諛⑹떇: ?좏깮留??섍퀬, ??μ? "?ㅼ젙 ?꾨즺" ?쒖젏??MapScreen???쒖슱 寃利???泥섎━
+      setLocationData({ lat, lng, address });
+      updateMiniMapMarker(lat, lng);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 3. 寃?됱갹 ?낅젰 諛??뷀꽣/寃???곕룞
+  const handleSearchChange = async (e) => {
+    const value = e.target.value;
+    setKeyword(value);
+
+    if (!value.trim()) return;
+
+    try {
+      const results = await searchPlacesByKeyword(value);
+      if (setPlaces) setPlaces(results);
+
+      // 寃??寃곌낵 泥?踰덉㎏ ??ぉ???덈떎硫?誘몃땲 吏?꾨룄 嫄곌린濡??대룞
+      if (results && results.length > 0) {
+        const first = results[0];
+        const newLoc = { lat: first.lat, lng: first.lng, address: first.address };
+        setLocationData(newLoc);
+        updateMiniMapMarker(first.lat, first.lng);
+      }
+    } catch (err) {
+      console.error("寃???ㅻ쪟:", err);
+    }
+  };
+
+  // 4. ?ㅼ젙 ?꾨즺 踰꾪듉 ?꾨? ??
+  const handleConfirmClick = () => {
+    if (!locationData) {
+      alert("?꾩튂瑜?癒쇱? ?좏깮??二쇱꽭?? ?꾩옱 ?꾩튂瑜??곌굅???μ냼瑜?寃?됲빐 吏?뺥븷 ???덉뼱??");
+      return;
+    }
+    if (onConfirm) onConfirm(locationData);
+  };
+
+  return (
+      <div className="overlay">
+        <div className="modal">
+          <button className="back" onClick={onClose} aria-label="?ㅻ줈媛湲?>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <h2 className="modal-title">?꾩튂 ?ㅼ젙</h2>
+          <p className="modal-sub">???꾩옱 ?꾩튂瑜??ㅼ젙?댁＜?몄슂</p>
+
+          <button
+              className="btn-currentlocation"
+              onClick={handleCurrentLocation}
+              disabled={loading}
+          >
+            {loading ? "?꾩튂 ?뺤씤 以?.." : "?꾩옱 ?꾩튂濡??ㅼ젙?섍린"}
+          </button>
+          <button
+              className="btn-currentlocation"
+              onClick={handleDefaultAddress}
+              disabled={loading}
+          >
+            湲곕낯 二쇱냼濡??ㅼ젙?섍린
+          </button>
+
+          {locationData?.address && (
+              <p style={{ fontSize: '12px', color: '#28a745', margin: '5px 0', textAlign: 'center', fontWeight: 'bold' }}>
+                ?좏깮??二쇱냼: {locationData.address}
+              </p>
+          )}
+
+          <div className="search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2" strokeLinecap="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+                value={keyword}
+                onChange={handleSearchChange}
+                placeholder="???꾩튂 李얘린 (?μ냼 寃??..."
+            />
+          </div>
+
+          {/* 誘몃땲 吏???곸뿭 (ref瑜??곌껐?섏뿬 移댁뭅?ㅻ㏊???뚮뜑留곷릺?꾨줉 ?섏젙) */}
+          <div ref={miniMapRef} className="mini-map" style={{ overflow: 'hidden', position: 'relative' }}>
+            {/* 湲곗〈???덈뜕 怨좎젙 SVG ? ????ㅼ젣 移댁뭅??吏??留덉빱媛 ?쒖떆?⑸땲??*/}
+          </div>
+
+          <button className="btn-confirm" onClick={handleConfirmClick}>
+            ???꾩튂濡??ㅼ젙 ?꾨즺?섍린
+          </button>
+        </div>
+      </div>
+  );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\Login.css ===
+.login-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100vw;
+    height: 100vh;
+    background-color: #f4f6f9;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 40px 30px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+    box-sizing: border-box;
+}
+
+.login-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.login-logo-icon {
+    font-size: 40px;
+    display: block;
+    margin-bottom: 10px;
+}
+
+.login-header h2 {
+    margin: 0;
+    font-size: 24px;
+    color: #1e293b;
+    font-weight: 700;
+}
+
+.login-header p {
+    margin: 8px 0 0 0;
+    font-size: 14px;
+    color: #64748b;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.input-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.input-group input {
+    padding: 12px 16px;
+    font-size: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-group input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.login-error-msg {
+    margin: 0;
+    font-size: 12px;
+    color: #ef4444;
+    font-weight: 500;
+}
+
+.btn-login {
+    padding: 14px;
+    background-color: #2563eb; /* 泥?깋 怨꾩뿴 ?ъ씤??而щ윭 */
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    margin-top: 10px;
+}
+
+.btn-login:hover {
+    background-color: #1d4ed8;
+}
+
+.login-footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 25px;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.btn-link {
+    background: none;
+    border: none;
+    color: #2563eb;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.btn-link:hover {
+    text-decoration: underline;
+}
+.login-signup-link {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.login-signup-link p {
+    margin: 0;
+    color: #555;
+    font-size: 13px;
+}
+
+.login-signup-button {
+    border: none;
+    background: transparent;
+    color: #395ed8;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.login-signup-button:hover {
+    color: #203fa9;
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\Login.jsx ===
+
+import { useState } from "react";
+import "./Login.css";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+export default function Login({ onLoginSuccess, onSignup }) {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!email.trim() || !password) {
+            setError("?대찓?쇨낵 鍮꾨?踰덊샇瑜?紐⑤몢 ?낅젰?댁＜?몄슂.");
+            return;
+        }
+
+        setError("");
+        setIsLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/api/auth/login`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password,
+                }),
+            });
+
+            if (!response.ok) {
+                if (response.status === 400) {
+                    throw new Error("?대찓???뺤떇???뺤씤?댁＜?몄슂.");
+                }
+                if (response.status === 401) {
+                    throw new Error("?대찓???먮뒗 鍮꾨?踰덊샇媛 ?щ컮瑜댁? ?딆뒿?덈떎.");
+                }
+                if (response.status === 429) {
+                    throw new Error("濡쒓렇???붿껌???덈Т 留롮뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄?댁＜?몄슂.");
+                }
+                throw new Error("濡쒓렇???붿껌??泥섎━?섏? 紐삵뻽?듬땲??");
+            }
+
+            const data = await response.json();
+
+            if (!data.access_token) {
+                throw new Error("濡쒓렇???좏겙??諛쏆? 紐삵뻽?듬땲??");
+            }
+
+            // ?좏겙??肄섏넄?대굹 localStorage????ν븯吏 ?딆쓬
+            onLoginSuccess?.({
+                email: email.trim(),
+                accessToken: data.access_token,
+            });
+
+        } catch (err) {
+            setError(err.message || "濡쒓렇??以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <div className="login-wrapper">
+            <div className="login-card">
+                <div className="login-header">
+                    <span className="login-logo-icon">?뿺</span>
+                    <h2>?ㅼ옉援?/h2>
+                    <p>怨듯룊??留뚮궓???μ냼瑜?李얠븘蹂댁꽭??/p>
+                </div>
+
+                <form onSubmit={handleSubmit} className="login-form">
+                    <div className="input-group">
+                        <label htmlFor="login-email">?대찓??/label>
+                        <input
+                            type="email"
+                            id="login-email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder="?대찓?쇱쓣 ?낅젰?섏꽭??
+                            autoComplete="email"
+                            disabled={isLoading}
+                            required
+                        />
+                    </div>
+
+                    <div className="input-group">
+                        <label htmlFor="login-password">鍮꾨?踰덊샇</label>
+                        <input
+                            type="password"
+                            id="login-password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="鍮꾨?踰덊샇瑜??낅젰?섏꽭??
+                            autoComplete="current-password"
+                            disabled={isLoading}
+                            required
+                        />
+                    </div>
+
+                    {error && (
+                        <p
+                            role="alert"
+                            style={{
+                                color: "#dc2626",
+                                fontSize: "13px",
+                                marginTop: "12px",
+                            }}
+                        >
+                            {error}
+                        </p>
+                    )}
+
+                    <button
+                        type="submit"
+                        className="login-button"
+                        disabled={isLoading}
+                    >
+                        {isLoading ? "濡쒓렇??以?.." : "濡쒓렇??}
+                    </button>
+                </form>
+                <div className="login-signup-link">
+                    <p>?꾩쭅 怨꾩젙???놁쑝?좉???</p>
+
+                    <button
+                        type="button"
+                        onClick={onSignup}
+                        className="login-signup-button"
+                    >
+                        ?뚯썝媛??
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MapScreen.css ===
+.map-screen {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
+  color: #111;
+}
+.map-screen * { box-sizing: border-box; }
+.map-screen button { font-family: inherit; cursor: pointer; border: none; }
+
+.top-buttons {
+  position: absolute;
+  top: 24px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.top-buttons button {
+  width: 92px;
+  height: 38px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.btn-home { background: #2563eb; }
+.btn-exit { background: #f97316; }
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MapScreen.jsx ===
+import { useCallback, useEffect, useState } from "react";
+import MapView from "./MapView";
+import RoomCard from "./RoomCard";
+import LocationModal from "./LocationModal";
+import AppointmentModal from "./AppointmentModal";
+import { getAddressFromCoords } from "../services/kakaoMapService";
+import { findBalancedMeetingPoints } from "../services/transitMeetingService";
+import { validateSeoulLocation } from "../utils/seoulRange";
+import { resolveDefaultAddressOrigin } from "../services/originService";
+import "./MapScreen.css";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const MEMBER_COLORS = ["#f4a6a6", "#f6c9a0", "#f7e27a", "#b5e08a", "#7fdce3"];
+
+function mapMembersFromApi(list) {
+    if (!Array.isArray(list)) return [];
+
+    return list.map((m, idx) => {
+        const baseName = m.nickname || `李몄뿬??${idx + 1}`;
+        const displayName = m.me ? `${baseName} (??` : baseName;
+        const hasCoords =
+            m.lat != null &&
+            m.lng != null &&
+            Number.isFinite(Number(m.lat)) &&
+            Number.isFinite(Number(m.lng));
+
+        return {
+            userId: m.userId,
+            name: displayName,
+            nickname: baseName,
+            color: MEMBER_COLORS[idx % MEMBER_COLORS.length],
+            address: hasCoords ? (m.address || "異쒕컻吏 ?ㅼ젙??) : null,
+            me: Boolean(m.me),
+            isHost: Boolean(m.isHost),
+            hasOrigin: typeof m.hasOrigin === "boolean" ? m.hasOrigin : hasCoords,
+            lat: hasCoords ? Number(m.lat) : null,
+            lng: hasCoords ? Number(m.lng) : null,
+        };
+    });
+}
+
+export default function MapScreen({ roomInfo, accessToken, onHome, onExitRoom }) {
+    const [isLocationOpen, setIsLocationOpen] = useState(false);
+    const [members, setMembers] = useState([]);
+    const [places, setPlaces] = useState([]);
+    const [currentLocation, setCurrentLocation] = useState(null);
+    const [selectedPlace, setSelectedPlace] = useState(null);
+    const [selectedMemberName, setSelectedMemberName] = useState(null);
+
+    const [meetingPoints, setMeetingPoints] = useState([]);
+    const [calculationError, setCalculationError] = useState("");
+    const [isCalculating, setIsCalculating] = useState(false);
+
+    const [isSelectingLocation, setIsSelectingLocation] = useState(false);
+    const [isLoadingDefaultOrigin, setIsLoadingDefaultOrigin] = useState(false);
+    const [isLeavingRoom, setIsLeavingRoom] = useState(false);
+
+    const [appointments, setAppointments] = useState([]);
+    const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
+
+    const roomCode = roomInfo?.code || roomInfo?.roomCode || "";
+    const roomTitle = roomInfo?.title || (roomCode ? `紐⑥엫諛?(${roomCode})` : "紐⑥엫諛?);
+
+    const loadRoomMembers = useCallback(async () => {
+        if (!roomCode || !accessToken) {
+            setMembers([]);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms/${roomCode}/members`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error(`李몄뿬??紐⑸줉 議고쉶 ?ㅽ뙣 (${response.status})`);
+            }
+
+            const data = await response.json();
+            const mapped = mapMembersFromApi(data);
+            setMembers(mapped);
+
+            const meMember = mapped.find((m) => m.me && m.hasOrigin);
+            if (meMember) {
+                const myLoc = {
+                    lat: meMember.lat,
+                    lng: meMember.lng,
+                    address: meMember.address,
+                };
+                setCurrentLocation(myLoc);
+                setSelectedPlace(myLoc);
+            }
+        } catch (error) {
+            console.error("諛?李몄뿬??紐⑸줉 議고쉶 ?ㅻ쪟:", error);
+        }
+    }, [roomCode, accessToken]);
+
+    const loadAppointments = useCallback(async () => {
+        if (!roomCode || !accessToken) {
+            setAppointments([]);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms/${roomCode}/appointments`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
+            });
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+            setAppointments(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error("?쎌냽 紐⑸줉 議고쉶 ?ㅻ쪟:", error);
+        }
+    }, [roomCode, accessToken]);
+
+    useEffect(() => {
+        loadRoomMembers();
+        loadAppointments();
+    }, [loadRoomMembers, loadAppointments]);
+
+    const saveMyDepartureToServer = async ({ lat, lng, address }) => {
+        if (!roomCode || !accessToken) return;
+
+        try {
+            await fetch(`${API_URL}/api/rooms/${roomCode}/departures/me`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({
+                    latitude: lat,
+                    longitude: lng,
+                    address,
+                    placeName: address,
+                }),
+            });
+        } catch (error) {
+            console.error("異쒕컻吏 ?쒕쾭 ????ㅽ뙣:", error);
+        }
+    };
+
+    const resetMeetingPoints = () => {
+        setMeetingPoints([]);
+        setCalculationError("");
+    };
+
+    const handleChangeLocation = (memberName) => {
+        setSelectedMemberName(memberName);
+        setIsLocationOpen(true);
+    };
+
+    const handleCloseLocation = () => {
+        setIsLocationOpen(false);
+        setSelectedMemberName(null);
+    };
+
+    const handleConfirmLocation = async (locationData) => {
+        if (
+            !locationData ||
+            locationData.lat == null ||
+            locationData.lng == null ||
+            !Number.isFinite(Number(locationData.lat)) ||
+            !Number.isFinite(Number(locationData.lng)) ||
+            !selectedMemberName
+        ) {
+            alert("?꾩튂瑜?癒쇱? ?좏깮?댁＜?몄슂.");
+            return;
+        }
+
+        const lat = Number(locationData.lat);
+        const lng = Number(locationData.lng);
+
+        try {
+            const check = await validateSeoulLocation({ lat, lng });
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+        } catch (error) {
+            console.error("?쒖슱 踰붿쐞 寃利??ㅻ쪟:", error);
+            alert("?꾩튂 寃利앹뿉 ?ㅽ뙣?덉뒿?덈떎.");
+            return;
+        }
+
+        const selectedMember = members.find(
+            (member) => member.name === selectedMemberName
+        );
+        const resolvedAddress = locationData.address || "?좏깮???꾩튂";
+
+        setMembers((prevMembers) =>
+            prevMembers.map((member) =>
+                member.name === selectedMemberName
+                    ? {
+                        ...member,
+                        address: resolvedAddress,
+                        hasOrigin: true,
+                        lat,
+                        lng,
+                    }
+                    : member
+            )
+        );
+
+        if (selectedMember?.me) {
+            const updatedLocation = {
+                ...locationData,
+                address: resolvedAddress,
+                lat,
+                lng,
+            };
+            setCurrentLocation(updatedLocation);
+            setSelectedPlace(updatedLocation);
+            await saveMyDepartureToServer({ lat, lng, address: resolvedAddress });
+        }
+
+        resetMeetingPoints();
+        handleCloseLocation();
+    };
+
+    const handleMapClick = async ({ lat, lng }) => {
+        if (!isSelectingLocation || isCalculating) return;
+
+        if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
+            alert("?щ컮瑜??꾩튂媛 ?꾨떃?덈떎.");
+            return;
+        }
+
+        const latitude = Number(lat);
+        const longitude = Number(lng);
+
+        try {
+            const check = await validateSeoulLocation({
+                lat: latitude,
+                lng: longitude,
+            });
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+        } catch (error) {
+            console.error("?쒖슱 踰붿쐞 寃利??ㅻ쪟:", error);
+            alert("?꾩튂 寃利앹뿉 ?ㅽ뙣?덉뒿?덈떎.");
+            return;
+        }
+
+        let address = "吏곸젒 ?좏깮???꾩튂";
+        try {
+            const result = await getAddressFromCoords(latitude, longitude);
+            if (typeof result === "string" && result.trim()) {
+                address = result;
+            }
+        } catch (error) {
+            console.error("二쇱냼 蹂???ㅽ뙣:", error);
+        }
+
+        const confirmed = window.confirm(
+            `[${address}]\n???꾩튂瑜???異쒕컻吏濡??ㅼ젙?섏떆寃좎뒿?덇퉴?`
+        );
+        if (!confirmed) return;
+
+        const clickedLocation = {
+            lat: latitude,
+            lng: longitude,
+            address,
+        };
+
+        setCurrentLocation(clickedLocation);
+        setSelectedPlace(clickedLocation);
+
+        setMembers((prevMembers) =>
+            prevMembers.map((member) =>
+                member.me
+                    ? {
+                        ...member,
+                        address,
+                        hasOrigin: true,
+                        lat: latitude,
+                        lng: longitude,
+                    }
+                    : member
+            )
+        );
+
+        await saveMyDepartureToServer({
+            lat: latitude,
+            lng: longitude,
+            address,
+        });
+
+        resetMeetingPoints();
+        setIsSelectingLocation(false);
+    };
+
+    const handleUseDefaultOrigin = async () => {
+        if (isLoadingDefaultOrigin || isCalculating) return;
+
+        setIsLoadingDefaultOrigin(true);
+        try {
+            const result = await resolveDefaultAddressOrigin();
+            if (!result.ok) {
+                alert(result.message);
+                return;
+            }
+
+            const { lat, lng, address } = result.origin;
+            const defaultLocation = {
+                lat: Number(lat),
+                lng: Number(lng),
+                address,
+            };
+
+            setCurrentLocation(defaultLocation);
+            setSelectedPlace(defaultLocation);
+
+            setMembers((prevMembers) =>
+                prevMembers.map((member) =>
+                    member.me
+                        ? {
+                            ...member,
+                            ...defaultLocation,
+                            hasOrigin: true,
+                        }
+                        : member
+                )
+            );
+
+            await saveMyDepartureToServer(defaultLocation);
+
+            resetMeetingPoints();
+            setIsSelectingLocation(false);
+            alert("湲곕낯 二쇱냼瑜???異쒕컻吏濡??ㅼ젙?덉뒿?덈떎.");
+        } catch (error) {
+            console.error("湲곕낯 二쇱냼 ?곸슜 ?ㅽ뙣:", error);
+            alert("湲곕낯 二쇱냼瑜?遺덈윭?ㅻ뒗 ???ㅽ뙣?덉뒿?덈떎.");
+        } finally {
+            setIsLoadingDefaultOrigin(false);
+        }
+    };
+
+    const handleCalculate = async () => {
+        if (isCalculating) return;
+
+        if (members.length < 2) {
+            setCalculationError("以묎컙 吏??怨꾩궛???꾪빐 李몄뿬?먭? 2紐??댁긽 ?꾩슂?⑸땲??");
+            return;
+        }
+
+        const missingMembers = members.filter(
+            (member) =>
+                member.lat == null ||
+                member.lng == null ||
+                !Number.isFinite(Number(member.lat)) ||
+                !Number.isFinite(Number(member.lng))
+        );
+
+        if (missingMembers.length > 0) {
+            setCalculationError(
+                `異쒕컻吏瑜??ㅼ젙?섏? ?딆? 李몄뿬?? ${missingMembers
+                    .map((member) => member.name)
+                    .join(", ")}`
+            );
+            return;
+        }
+
+        setIsCalculating(true);
+        setCalculationError("");
+        setMeetingPoints([]);
+
+        try {
+            const results = await findBalancedMeetingPoints(members);
+            setMeetingPoints(results);
+        } catch (error) {
+            setCalculationError(
+                error.message || "?以묎탳??異붿쿇 ?μ냼 怨꾩궛???ㅽ뙣?덉뒿?덈떎."
+            );
+        } finally {
+            setIsCalculating(false);
+        }
+    };
+
+    const handleExitRoomClick = async () => {
+        if (isLeavingRoom) return;
+        setIsLeavingRoom(true);
+
+        try {
+            if (roomCode && accessToken) {
+                const response = await fetch(`${API_URL}/api/rooms/${roomCode}/leave`, {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                });
+                if (!response.ok) {
+                    throw new Error(`諛??섍?湲??ㅽ뙣 (${response.status})`);
+                }
+            }
+        } catch (error) {
+            console.error("諛??섍?湲??붿껌 ?ㅻ쪟:", error);
+        } finally {
+            setIsLeavingRoom(false);
+            (onExitRoom || onHome)?.(roomCode);
+        }
+    };
+
+    return (
+        <main className="map-screen">
+            <MapView
+                places={places}
+                currentLocation={currentLocation}
+                selectedPlace={selectedPlace}
+                members={members}
+                recommendations={meetingPoints}
+                onMapClick={handleMapClick}
+            />
+
+            <div className="top-buttons">
+                <button className="btn-home" type="button" onClick={onHome}>
+                    ???붾㈃?쇰줈
+                </button>
+
+                <button
+                    className="btn-exit"
+                    type="button"
+                    onClick={handleExitRoomClick}
+                    disabled={isLeavingRoom}
+                >
+                    {isLeavingRoom ? "?섍???以?.." : "諛??섍?湲?}
+                </button>
+            </div>
+
+            <div
+                style={{
+                    position: "absolute",
+                    bottom: "30px",
+                    right: "20px",
+                    zIndex: 10,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "12px",
+                    width: "250px",
+                }}
+            >
+                <button
+                    type="button"
+                    onClick={() => setIsAppointmentModalOpen(true)}
+                    style={{
+                        width: "100%",
+                        padding: "12px 18px",
+                        backgroundColor: "#0f172a",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "10px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                    }}
+                >
+                    ?뱟 ?쎌냽 ?앹꽦쨌?뺤씤 ({appointments.length})
+                </button>
+
+                <button
+                    type="button"
+                    disabled={isLoadingDefaultOrigin || isCalculating}
+                    onClick={handleUseDefaultOrigin}
+                    style={{
+                        width: "100%",
+                        padding: "12px 18px",
+                        backgroundColor: "#16a34a",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "10px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                    }}
+                >
+                    {isLoadingDefaultOrigin
+                        ? "湲곕낯 二쇱냼 遺덈윭?ㅻ뒗 以?.."
+                        : "?룧 湲곕낯 二쇱냼濡?異쒕컻吏 ?ㅼ젙"}
+                </button>
+
+                <button
+                    type="button"
+                    disabled={isCalculating}
+                    onClick={() => setIsSelectingLocation((prev) => !prev)}
+                    style={{
+                        width: "100%",
+                        padding: "12px 18px",
+                        backgroundColor: isSelectingLocation ? "#ff4d4f" : "#4f46e5",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "10px",
+                        fontWeight: "bold",
+                        cursor: isCalculating ? "not-allowed" : "pointer",
+                        fontSize: "14px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+                    }}
+                >
+                    {isSelectingLocation
+                        ? "?뱧 ?꾩튂 吏??紐⑤뱶 ON (吏???대┃)"
+                        : "?뿺截?吏?꾨줈 ?꾩튂 吏?뺥븯湲?}
+                </button>
+            </div>
+
+            <RoomCard
+                title={roomTitle}
+                code={roomCode}
+                members={members}
+                meetingPoints={meetingPoints}
+                calculationError={calculationError}
+                isCalculating={isCalculating}
+                onChangeLocation={handleChangeLocation}
+                onCalculate={handleCalculate}
+                onSelectMeetingPoint={setSelectedPlace}
+            />
+
+            {isLocationOpen && (
+                <LocationModal
+                    onClose={handleCloseLocation}
+                    onConfirm={handleConfirmLocation}
+                    setPlaces={setPlaces}
+                />
+            )}
+
+            <AppointmentModal
+                isOpen={isAppointmentModalOpen}
+                onClose={() => setIsAppointmentModalOpen(false)}
+                roomCode={roomCode}
+                roomTitle={roomTitle}
+                accessToken={accessToken}
+                meetingPoints={meetingPoints}
+                selectedPlace={selectedPlace}
+                appointments={appointments}
+                onAppointmentCreated={(created) => {
+                    setAppointments((prev) => [...prev, created]);
+                }}
+            />
+        </main>
+    );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MapView.css ===
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.map-error {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  z-index: 20;
+  padding: 16px;
+  border-radius: 12px;
+  background: white;
+  color: #c62828;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MapView.jsx ===
+import { useEffect, useRef, useState } from "react";
+import { loadKakaoMaps } from "../services/kakaoMapService";
+import "./MapView.css";
+
+export default function MapView({ currentLocation, places = [], selectedPlace, members = [], onMapClick }) {
+  const mapRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const markerRef = useRef(null);
+  const [error, setError] = useState("");
+
+  // 理쒖떊 onMapClick ?⑥닔瑜??댁븘?먮뒗 ref (?대줈? 臾몄젣 諛⑹?)
+  const onMapClickRef = useRef(onMapClick);
+  useEffect(() => {
+    onMapClickRef.current = onMapClick;
+  }, [onMapClick]);
+
+  // 1. 吏??理쒖큹 珥덇린??(理쒖큹 1??
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initMap() {
+      try {
+        const kakao = await loadKakaoMaps();
+
+        if (cancelled || !mapRef.current) return;
+        if (mapInstanceRef.current) return; // 以묐났 ?앹꽦 諛⑹?
+
+        const initialLat = currentLocation ? Number(currentLocation.lat) : 37.642952;
+        const initialLng = currentLocation ? Number(currentLocation.lng) : 127.105476;
+
+        const options = {
+          center: new kakao.maps.LatLng(initialLat, initialLng),
+          level: 4,
+        };
+
+        const map = new kakao.maps.Map(mapRef.current, options);
+        mapInstanceRef.current = map;
+
+        // 吏?꾨? ?대┃?섎㈃ ??긽 理쒖떊 ref瑜??듯빐 遺紐⑥쓽 onMapClick ?몄텧
+        kakao.maps.event.addListener(map, 'click', (mouseEvent) => {
+          const latlng = mouseEvent.latLng;
+          const clickedLat = latlng.getLat();
+          const clickedLng = latlng.getLng();
+
+          if (onMapClickRef.current) {
+            onMapClickRef.current({ lat: clickedLat, lng: clickedLng });
+          }
+        });
+
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "吏?꾨? 遺덈윭?ㅼ? 紐삵뻽?듬땲??);
+          console.error("吏??遺덈윭?ㅺ린 ?ㅽ뙣:", err);
+        }
+      }
+    }
+    initMap();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 2. ?⑥씪 留덉빱 ?뚮뜑留?諛??꾩튂 ?대룞
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !window.kakao || !window.kakao.maps || !currentLocation) return;
+
+    const lat = Number(currentLocation.lat);
+    const lng = Number(currentLocation.lng);
+
+    if (!isNaN(lat) && !isNaN(lng)) {
+      const coords = new window.kakao.maps.LatLng(lat, lng);
+
+      if (markerRef.current) {
+        markerRef.current.setMap(null);
+      }
+
+      const newMarker = new window.kakao.maps.Marker({
+        position: coords,
+        map: map,
+      });
+
+      markerRef.current = newMarker;
+      map.panTo(coords);
+    }
+  }, [currentLocation]);
+
+  // 3. ?뱀젙 ?μ냼 ?좏깮 ???대룞
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !window.kakao || !selectedPlace) return;
+
+    const lat = Number(selectedPlace.lat !== undefined ? selectedPlace.lat : selectedPlace.latitude);
+    const lng = Number(selectedPlace.lng !== undefined ? selectedPlace.lng : selectedPlace.longitude);
+
+    if (!isNaN(lat) && !isNaN(lng)) {
+      const moveLatLon = new window.kakao.maps.LatLng(lat, lng);
+      map.panTo(moveLatLon);
+    }
+  }, [selectedPlace]);
+
+  return (
+      <>
+        <div ref={mapRef} className="map-canvas" />
+        {error && <div className="map-error">吏?꾧? 遺덈윭?ㅼ? 紐삵뻽?듬땲?? {error}</div>}
+      </>
+  );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MemberList.css ===
+.ml-wrap {
+    width: 100%;
+    max-width: 360px;
+    padding: 16px;
+    border-radius: 16px;
+    background: #f8f9fc;
+    color: #222;
+    text-align: left;
+}
+
+    .ml-wrap * {
+        box-sizing: border-box;
+    }
+
+    .ml-wrap, .ml-wrap button {
+        font-family: inherit;
+    }
+
+.ml-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.ml-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: #222;
+}
+
+.ml-count {
+    margin-left: 2px;
+    color: #4a63e0;
+}
+
+.ml-summary {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e8ecfd;
+    color: #4a63e0;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ml-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ml-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2e5ee;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.ml-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #d9d9d9;
+}
+
+.ml-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.ml-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ml-name {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    color: #222;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ml-addr {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 12px;
+    color: #555;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ml-addr--empty {
+    color: #9aa0b4;
+}
+
+.ml-tag {
+    flex-shrink: 0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ml-tag--me {
+    background: #e8ecfd;
+    color: #4a63e0;
+}
+
+.ml-tag--host {
+    background: #4a63e0;
+    color: #fff;
+}
+
+.ml-status {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ml-status--ok {
+    background: #e6f6ed;
+    color: #1f8f55;
+}
+
+.ml-status--wait {
+    background: #f1f3f8;
+    color: #9aa0b4;
+}
+
+.ml-empty {
+    margin: 0;
+    padding: 16px 0;
+    color: #9aa0b4;
+    font-size: 13px;
+    text-align: center;
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MemberList.jsx ===
+import "./MemberList.css";
+
+// 異쒕컻吏 ?ㅼ젙 ?щ?: hasOrigin???덉쑝硫?洹?媛? ?놁쑝硫?醫뚰몴媛 ?덈뒗吏濡??먮떒
+function hasOrigin(m) {
+  if (typeof m.hasOrigin === "boolean") return m.hasOrigin;
+  return Number.isFinite(m.lat) && Number.isFinite(m.lng);
+}
+
+const PersonIcon = ({ color }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round">
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+  </svg>
+);
+
+export default function MemberList({ members = [] }) {
+  const readyCount = members.filter(hasOrigin).length;
+
+  return (
+    <section className="ml-wrap" aria-label="諛?援ъ꽦??>
+      <header className="ml-header">
+        <h2 className="ml-title">
+          李몄뿬??<span className="ml-count">{members.length}</span>
+        </h2>
+        {members.length > 0 && (
+          <span className="ml-summary">
+            異쒕컻吏 ?ㅼ젙 {readyCount}/{members.length}
+          </span>
+        )}
+      </header>
+
+      {members.length === 0 ? (
+        <p className="ml-empty">李몄뿬?먭? ?놁뒿?덈떎.</p>
+      ) : (
+        <ul className="ml-list">
+          {members.map((m, i) => {
+            const name = m.nickname ?? m.name ?? "?대쫫 ?놁쓬";
+            const ready = hasOrigin(m);
+            return (
+              <li key={m.userId ?? `${name}-${i}`} className="ml-item">
+                <div
+                  className="ml-avatar"
+                  style={m.color ? { background: m.color } : undefined}
+                >
+                  <PersonIcon color={m.color ? "#fff" : "#9a9a9a"} />
+                </div>
+
+                <div className="ml-info">
+                  <div className="ml-name-row">
+                    <span className="ml-name">{name}</span>
+                    {m.me && <span className="ml-tag ml-tag--me">??/span>}
+                    {m.isHost && <span className="ml-tag ml-tag--host">諛⑹옣</span>}
+                  </div>
+                  <div className={ready ? "ml-addr" : "ml-addr ml-addr--empty"}>
+                    {ready ? m.address || "二쇱냼 ?뺣낫 ?놁쓬" : "異쒕컻吏瑜??꾩쭅 ?ㅼ젙?섏? ?딆븯?댁슂"}
+                  </div>
+                </div>
+
+                <span className={ready ? "ml-status ml-status--ok" : "ml-status ml-status--wait"}>
+                  {ready ? "?ㅼ젙 ?꾨즺" : "誘몄꽕??}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MyPage.css ===
+.mp-page {
+    min-height: 100vh;
+    padding: 24px 16px 48px;
+    background: #f8f9fc;
+    color: #222;
+    text-align: left;
+}
+
+    .mp-page * {
+        box-sizing: border-box;
+    }
+
+    .mp-page, .mp-page input, .mp-page button {
+        font-family: inherit;
+    }
+
+/* ?곷떒 ??*/
+.mp-tabs {
+    display: flex;
+    justify-content: center;
+    max-width: 760px;
+    margin: 0 auto 36px;
+}
+
+.mp-tab {
+    flex: 0 0 170px;
+    padding: 10px 0 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: #222;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.mp-tab--active {
+    border-bottom-color: #4a63e0;
+}
+
+/* 蹂몃Ц 2??*/
+.mp-body {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap: 40px;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.mp-divider {
+    background: #e2e5ee;
+}
+
+.mp-left {
+    display: flex;
+    flex-direction: column;
+    max-width: 255px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.mp-right {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 255px;
+    width: 100%;
+    margin: 0 auto;
+    padding-top: 70px;
+}
+
+/* ?쇱そ */
+.mp-avatar {
+    width: 86px;
+    height: 86px;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    background: #d9d9d9;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+    .mp-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+.mp-label {
+    margin: 10px 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #222;
+}
+
+.mp-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #e2e5ee;
+    border-radius: 10px;
+    background: #fff;
+}
+
+    .mp-field input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #222;
+        font-size: 13px;
+    }
+
+        .mp-field input::placeholder {
+            color: #9aa0b4;
+        }
+
+.mp-field--readonly {
+    background: #f1f3f8;
+}
+
+/* ?ㅻⅨ履?*/
+.mp-search-wrap {
+    position: relative;
+}
+
+.mp-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #e2e5ee;
+    border-radius: 999px;
+    background: #fff;
+}
+
+    .mp-search input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #222;
+        font-size: 13px;
+    }
+
+        .mp-search input::placeholder {
+            color: #9aa0b4;
+        }
+
+.mp-search-btn {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.mp-results {
+    position: absolute;
+    top: 40px;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    max-height: 200px;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    overflow-y: auto;
+    border: 1px solid #e2e5ee;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+    .mp-results button {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        padding: 8px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: #222;
+        text-align: left;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+        .mp-results button:hover {
+            background: #f1f3f8;
+        }
+
+    .mp-results span {
+        color: #777;
+        font-size: 11px;
+    }
+
+.mp-map {
+    width: 100%;
+    height: 154px;
+    border: 1px solid #e2e5ee;
+    border-radius: 14px;
+    background: #eef0f6;
+    overflow: hidden;
+}
+
+.mp-current {
+    margin: 0;
+    color: #555;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* 硫붿떆吏, ???*/
+.mp-error {
+    margin: 0;
+    color: #d33;
+    font-size: 12px;
+}
+
+.mp-ok {
+    margin: 0;
+    color: #2a7;
+    font-size: 12px;
+}
+
+.mp-center {
+    max-width: 760px;
+    margin: 16px auto 0;
+    text-align: center;
+}
+
+.mp-save {
+    display: block;
+    width: 254px;
+    max-width: 100%;
+    height: 36px;
+    margin: 28px auto 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: #4a63e0;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+    .mp-save:disabled {
+        opacity: 0.7;
+        cursor: wait;
+    }
+
+/* 醫곸? ?붾㈃: ?몃줈濡??볤린 */
+@media (max-width: 720px) {
+    .mp-body {
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
+
+    .mp-divider {
+        display: none;
+    }
+
+    .mp-right {
+        padding-top: 0;
+    }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\MyPage.jsx ===
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  searchPlacesByKeyword,
+  getAddressFromCoords,
+  loadKakaoMaps,
+} from "../services/kakaoMapService";
+import { getMyProfile, updateMyProfile } from "../services/profileService";
+import "./MyPage.css";
+
+// 吏??珥덇린 以묒떖(?쒖떆??. 湲곕낯 二쇱냼濡???λ릺??媛믪씠 ?꾨땲??
+const MAP_CENTER = { lat: 37.566826, lng: 126.978656 };
+
+function placeMarker(kakao, map, markerRef, lat, lng) {
+  if (!kakao || !map) return;
+  const position = new kakao.maps.LatLng(lat, lng);
+  if (markerRef.current) markerRef.current.setMap(null);
+  markerRef.current = new kakao.maps.Marker({ position, map });
+  map.setCenter(position);
+}
+
+const IconPerson = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#666" strokeWidth="1.8" strokeLinecap="round">
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+  </svg>
+);
+
+const IconMail = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </svg>
+);
+
+const IconLock = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+const IconSearch = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2" strokeLinecap="round">
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </svg>
+);
+
+export default function MyPage({ onBack }) {
+  const [profile, setProfile] = useState(null);
+  const [nickname, setNickname] = useState("");
+  const [password, setPassword] = useState("");
+  const [defaultAddress, setDefaultAddress] = useState(null);
+  const [keyword, setKeyword] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState("");
+
+  const mapElRef = useRef(null);
+  const mapRef = useRef(null);
+  const kakaoRef = useRef(null);
+  const markerRef = useRef(null);
+
+  // 吏?꾨? ?대┃?덉쓣 ?? 醫뚰몴瑜?二쇱냼濡?諛붽퓭??湲곕낯 二쇱냼濡??좏깮
+  const handlePick = useCallback(async (lat, lng) => {
+    setError("");
+    setMessage("");
+    let address;
+    try {
+      address = await getAddressFromCoords(lat, lng);
+    } catch {
+      address = "?좏깮???꾩튂";
+    }
+    setDefaultAddress({ address, lat, lng });
+  }, []);
+
+  // ?꾨줈??遺덈윭?ㅺ린
+  useEffect(() => {
+    getMyProfile().then((p) => {
+      setProfile(p);
+      setNickname(p.nickname);
+      setDefaultAddress(p.defaultAddress);
+    });
+  }, []);
+
+  // 吏??珥덇린??(?꾨줈?꾩쓣 遺덈윭??????踰덈쭔)
+  useEffect(() => {
+    if (!profile || mapRef.current) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const kakao = await loadKakaoMaps();
+        if (cancelled || !mapElRef.current) return;
+
+        const saved = profile.defaultAddress;
+        const center =
+          saved && saved.lat != null && saved.lng != null
+            ? { lat: saved.lat, lng: saved.lng }
+            : MAP_CENTER;
+
+        const map = new kakao.maps.Map(mapElRef.current, {
+          center: new kakao.maps.LatLng(center.lat, center.lng),
+          level: 4,
+        });
+        kakao.maps.event.addListener(map, "click", (e) => {
+          handlePick(e.latLng.getLat(), e.latLng.getLng());
+        });
+
+        kakaoRef.current = kakao;
+        mapRef.current = map;
+        setMapReady(true);
+      } catch {
+        if (!cancelled) {
+          setMapError("吏?꾨? 遺덈윭?ㅼ? 紐삵뻽?듬땲?? ??寃?됱갹?쇰줈 二쇱냼瑜?吏?뺥빐 二쇱꽭??");
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, handlePick]);
+
+  // ?좏깮??湲곕낯 二쇱냼媛 諛붾뚮㈃ 留덉빱 ?대룞
+  useEffect(() => {
+    if (!mapReady || !defaultAddress || defaultAddress.lat == null) return;
+    placeMarker(kakaoRef.current, mapRef.current, markerRef, defaultAddress.lat, defaultAddress.lng);
+  }, [mapReady, defaultAddress]);
+
+  const handleSearch = async () => {
+    if (!keyword.trim()) return;
+    setSearching(true);
+    setError("");
+    try {
+      const places = await searchPlacesByKeyword(keyword.trim());
+      setResults(places);
+      if (places.length === 0) setError("寃??寃곌낵媛 ?놁뒿?덈떎.");
+    } catch {
+      setError("二쇱냼 寃?됱뿉 ?ㅽ뙣?덉뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄??二쇱꽭??");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const handleSelect = (place) => {
+    setMessage("");
+    setDefaultAddress({ address: place.address, lat: place.lat, lng: place.lng });
+    setKeyword(place.placeName);
+    setResults([]);
+  };
+
+  const handleSave = async () => {
+    setMessage("");
+    setError("");
+    if (!nickname.trim()) {
+      setError("?됰꽕?꾩쓣 ?낅젰??二쇱꽭??");
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await updateMyProfile({
+        nickname: nickname.trim(),
+        defaultAddress,
+      });
+      setProfile(saved);
+      // 鍮꾨?踰덊샇????ν븯吏 ?딅뒗??(?쒕쾭 ?곕룞 ??吏??
+      setMessage(
+        password
+          ? "??λ릺?덉뒿?덈떎. 鍮꾨?踰덊샇 蹂寃쎌? ?쒕쾭 ?곕룞 ??吏?먮맗?덈떎."
+          : "??λ릺?덉뒿?덈떎."
+      );
+      setPassword("");
+    } catch {
+      setError("??μ뿉 ?ㅽ뙣?덉뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄??二쇱꽭??");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!profile) return <div className="mp-page">遺덈윭?ㅻ뒗 以?..</div>;
+
+  const hasCoords = defaultAddress && defaultAddress.lat != null;
+
+  return (
+    <div className="mp-page">
+      <nav className="mp-tabs">
+        <button type="button" className="mp-tab" onClick={onBack}>
+          ??
+        </button>
+        <button type="button" className="mp-tab mp-tab--active" aria-current="page">
+          留덉씠?섏씠吏
+        </button>
+      </nav>
+
+      <div className="mp-body">
+        <section className="mp-left">
+          <div className="mp-avatar">
+            {/* 2.2.6 ?꾨줈???ъ쭊 ?낅줈?쒖? ?곌껐???먮━ */}
+            {profile.profileImageUrl ? (
+              <img src={profile.profileImageUrl} alt="?꾨줈?? />
+            ) : (
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+              </svg>
+            )}
+          </div>
+
+          <label className="mp-label">?됰꽕??/label>
+          <div className="mp-field">
+            <IconPerson />
+            <input
+              type="text"
+              value={nickname}
+              placeholder="username"
+              maxLength={20}
+              onChange={(e) => setNickname(e.target.value)}
+            />
+          </div>
+
+          <label className="mp-label">?대찓??/label>
+          <div className="mp-field mp-field--readonly">
+            <IconMail />
+            <input type="email" value={profile.email} placeholder="example@email.com" readOnly />
+          </div>
+
+          <label className="mp-label">鍮꾨?踰덊샇</label>
+          <div className="mp-field">
+            <IconLock />
+            <input
+              type="password"
+              value={password}
+              placeholder="password"
+              autoComplete="new-password"
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+        </section>
+
+        <div className="mp-divider" />
+
+        <section className="mp-right">
+          <div className="mp-search-wrap">
+            <div className="mp-search">
+              <button type="button" className="mp-search-btn" onClick={handleSearch} aria-label="寃?? disabled={searching}>
+                <IconSearch />
+              </button>
+              <input
+                type="text"
+                value={keyword}
+                placeholder="???꾩튂 李얘린..."
+                onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              />
+            </div>
+            {results.length > 0 && (
+              <ul className="mp-results">
+                {results.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => handleSelect(p)}>
+                      <strong>{p.placeName}</strong>
+                      <span>{p.address}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div ref={mapElRef} className="mp-map" />
+          {mapError && <p className="mp-error">{mapError}</p>}
+
+          <p className="mp-current">
+            {defaultAddress
+              ? `湲곕낯 二쇱냼: ${defaultAddress.address}`
+              : "寃?됲븯嫄곕굹 吏?꾨? ?뚮윭 湲곕낯 二쇱냼瑜?吏?뺥빐 二쇱꽭??"}
+          </p>
+          {defaultAddress && !hasCoords && (
+            <p className="mp-error">醫뚰몴媛 ?녿뒗 二쇱냼?낅땲?? 寃?됲븯嫄곕굹 吏?꾨? ?뚮윭 ?ㅼ떆 ?좏깮??二쇱꽭??</p>
+          )}
+        </section>
+      </div>
+
+      {error && <p className="mp-error mp-center">{error}</p>}
+      {message && <p className="mp-ok mp-center">{message}</p>}
+
+      <button type="button" className="mp-save" onClick={handleSave} disabled={saving}>
+        {saving ? "???以?.." : "??ν븯湲?}
+      </button>
+    </div>
+  );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\RoomCard.css ===
+.rc-card {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 346px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 40px);
+  padding: 26px 24px 12px;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: #333333;
+}
+.rc-card * { box-sizing: border-box; }
+
+.rc-title {
+  margin: 0;
+  text-align: left;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 26px;
+  color: #333333;
+}
+.rc-code {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  text-align: left;
+  font-size: 12.5px;
+  color: #777777;
+}
+
+.rc-members {
+  flex: 1;
+  min-height: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.rc-member { margin-bottom: 14px; }
+.rc-member-row { display: flex; align-items: center; gap: 10px; }
+.rc-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.rc-name { text-align: left; font-size: 14px; font-weight: 700; color: #333333; }
+.rc-addr { margin-top: 4px; text-align: left; font-size: 13px; font-weight: 500; color: #333333; }
+
+.rc-btn-change {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 15px;
+  background: #83B6F9;
+  color: #1F4FB9;
+  text-align: center;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-btn-calc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 42px;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: #2563eb;
+  color: #fff;
+  text-align: center;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-btn-calc:disabled { cursor: wait; opacity: 0.7; }
+.rc-calc-error { margin: 8px 0 0; color: #b42318; text-align: left; font-size: 12px; line-height: 1.45; }
+.rc-recommendations { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; text-align: left; }
+.rc-recommendations h3 { margin: 0 0 8px; font-size: 14px; }
+.rc-recommendations ol { display: grid; gap: 7px; max-height: 210px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.rc-recommendation { display: grid; gap: 4px; width: 100%; padding: 9px; border: 1px solid #dbe3ee !important; border-radius: 9px; background: #f8fafc; color: #334155; text-align: left; font-size: 11px; line-height: 1.4; }
+.rc-recommendation:hover, .rc-recommendation:focus-visible { border-color: #2563eb !important; outline: 2px solid #93c5fd; }
+.rc-recommendation-heading { display: flex; justify-content: space-between; gap: 6px; color: #1e3a8a; font-size: 12px; }
+.rc-travel-times { color: #475569; }
+.rc-recommendations > p { margin: 7px 0 0; color: #64748b; font-size: 10px; }
+.rc-chevron { display: flex; justify-content: center; margin-top: 8px; }
+.rc-origin-summary {
+    margin-top: 4px;
+    text-align: left;
+    font-size: 12px;
+    color: #2563eb;
+    font-weight: 600;
+}
+
+.rc-tag {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: #4f46e5;
+    color: #fff;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.rc-addr--empty {
+    color: #999;
+    font-weight: 500;
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\RoomCard.jsx ===
+import "./RoomCard.css";
+
+const PersonIcon = ({ size = 20, color = "#fff" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round">
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+  </svg>
+);
+// 異쒕컻吏 ?ㅼ젙 ?щ?: hasOrigin???덉쑝硫?洹?媛? ?놁쑝硫?醫뚰몴媛 ?덈뒗吏濡??먮떒
+const hasOrigin = (m) =>
+  typeof m.hasOrigin === "boolean"
+    ? m.hasOrigin
+    : Number.isFinite(m.lat) && Number.isFinite(m.lng);
+
+export default function RoomCard({
+  title,
+  code,
+  members,
+  meetingPoints = [],
+  calculationError = "",
+  isCalculating = false,
+  onChangeLocation,
+  onCalculate,
+  onSelectMeetingPoint,
+}) {
+  return (
+    <div className="rc-card">
+      <h2 className="rc-title">{title}</h2>
+      <div className="rc-code">
+        李몄뿬肄붾뱶:{code}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#777777" strokeWidth="2">
+          <rect x="9" y="9" width="11" height="11" rx="2" />
+          <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+        </svg>
+      </div>
+      <div className="rc-origin-summary">
+        異쒕컻吏 ?ㅼ젙 {members.filter(hasOrigin).length}/{members.length}
+      </div>   
+
+      <ul className="rc-members">
+        {members.map((m) => (
+          <li key={m.name} className="rc-member">
+            <div className="rc-member-row">
+              <div className="rc-avatar" style={{ background: m.color }}>
+                <PersonIcon />
+              </div>
+              <span className="rc-name">
+                {m.name ?? m.nickname}
+                {m.isHost && <em className="rc-tag">諛⑹옣</em>}
+              </span>
+              <button
+                className="rc-btn-change"
+                onClick={() => onChangeLocation?.(m.name)}
+                type="button"
+              >
+                {m.me ? "???꾩튂 蹂寃? : "異쒕컻吏 ?ㅼ젙"}
+              </button>
+            </div>
+            <div className={hasOrigin(m) ? "rc-addr" : "rc-addr rc-addr--empty"}>
+              {hasOrigin(m) ? m.address : "異쒕컻吏 誘몄꽕??}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <button
+        className="rc-btn-calc"
+        disabled={isCalculating}
+        onClick={onCalculate}
+        type="button"
+      >
+        {isCalculating ? "?以묎탳???쒓컙 怨꾩궛 以?.." : "怨듯룊???μ냼 怨꾩궛?섍린"}
+      </button>
+      {calculationError && (
+        <p className="rc-calc-error" role="alert">{calculationError}</p>
+      )}
+      {meetingPoints.length > 0 && (
+        <section className="rc-recommendations" aria-label="?대룞 ?쒓컙 ?몄감媛 ?곸? ?μ냼">
+          <h3>?대룞 ?쒓컙 ?몄감媛 ?곸? ?μ냼</h3>
+          <ol>
+            {meetingPoints.map((point) => (
+              <li key={point.stationName}>
+                <button
+                  className="rc-recommendation"
+                  onClick={() => onSelectMeetingPoint?.(point)}
+                  type="button"
+                >
+                  <span className="rc-recommendation-heading">
+                    <strong>{point.stationName}</strong>
+                    <span>
+                      {point.timeSpreadMinutes <= 10 ? "10遺??대궡" : "湲곗? 珥덇낵"}
+                      {` 쨌 ?몄감 ${point.timeSpreadMinutes}遺?}
+                    </span>
+                  </span>
+                  <span>?됯퇏 {point.averageMinutes}遺?/span>
+                  <span className="rc-travel-times">
+                    {point.memberTravelTimes.map((travelTime) =>
+                      `${travelTime.name} ${travelTime.minutes}遺?(?섏듅 ${travelTime.transfers}??쨌 ?꾨낫 ${travelTime.walkingDistanceMeters}m/${travelTime.walkingTimeMinutes}遺?`,
+                    ).join(" 쨌 ")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p>?몄감 10遺??대궡 ?꾨낫瑜??곗꽑?섍퀬, ?놁쑝硫??몄감媛 ?묒? ?쒖쑝濡??쒖떆?⑸땲??</p>
+        </section>
+      )}
+
+      <div className="rc-chevron">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333333" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 15l6-6 6 6" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\RoomCreate.css ===
+.room-create-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.4); /* 諛곌꼍???쎄컙 ?대몼寃?泥섎━?섏뿬 紐⑤떖 ?먮굦 遺??*/
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 100;
+}
+
+.room-create-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 40px 30px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    box-sizing: border-box;
+}
+
+.room-create-header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.room-create-header h2 {
+    margin: 0;
+    font-size: 22px;
+    color: #1e293b;
+    font-weight: 700;
+}
+
+.room-create-header p {
+    margin: 8px 0 0 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.room-create-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.input-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.input-group input {
+    padding: 12px 16px;
+    font-size: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-group input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.room-error-msg {
+    margin: 0;
+    font-size: 12px;
+    color: #ef4444;
+    font-weight: 500;
+}
+
+.room-btn-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.btn-cancel {
+    flex: 1;
+    padding: 12px;
+    background-color: #f1f5f9;
+    color: #475569;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-cancel:hover {
+    background-color: #e2e8f0;
+}
+
+.btn-create {
+    flex: 2;
+    padding: 12px;
+    background-color: #2563eb;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-create:hover {
+    background-color: #1d4ed8;
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\RoomCreate.jsx ===
+
+import { useState } from "react";
+import "./RoomCreate.css";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+export default function RoomCreate({ onCreateSuccess, onCancel }) {
+    const [roomTitle, setRoomTitle] = useState("");
+    const [error, setError] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        const title = roomTitle.trim();
+
+        if (!title) {
+            setError("紐⑥엫 ?대쫫???낅젰?댁＜?몄슂.");
+            return;
+        }
+
+        setError("");
+        setIsLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error("諛??앹꽦???ㅽ뙣?덉뒿?덈떎. ?쒕쾭 ?곹깭瑜??뺤씤?댁＜?몄슂.");
+            }
+
+            const savedRoom = await response.json();
+
+            if (!savedRoom.roomCode) {
+                throw new Error("?쒕쾭?먯꽌 諛?肄붾뱶瑜?諛쏆? 紐삵뻽?듬땲??");
+            }
+
+            onCreateSuccess?.({
+                title,
+                code: savedRoom.roomCode,
+            });
+
+        } catch (err) {
+            console.error("諛??앹꽦 ?ㅻ쪟:", err);
+            setError(err.message || "諛??앹꽦 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <div className="room-create-wrapper">
+            <div className="room-create-card">
+                <div className="room-create-header">
+                    <h2>?덈줈??紐⑥엫 留뚮뱾湲?/h2>
+                    <p>移쒓뎄?ㅺ낵 留뚮궇 以묎컙 吏?먯쓣 李얘린 ?꾪븳 諛⑹쓣 ?앹꽦?⑸땲??</p>
+                </div>
+
+                <form onSubmit={handleSubmit} className="room-create-form">
+                    <div className="input-group">
+                        <label htmlFor="roomTitle">紐⑥엫 ?대쫫</label>
+                        <input
+                            type="text"
+                            id="roomTitle"
+                            value={roomTitle}
+                            onChange={(e) => setRoomTitle(e.target.value)}
+                            placeholder="?? 二쇰쭚 ?ㅽ꽣??
+                            disabled={isLoading}
+                        />
+                    </div>
+
+                    {error && (
+                        <p className="room-error-msg">{error}</p>
+                    )}
+
+                    <div className="room-btn-group">
+                        <button
+                            type="button"
+                            className="btn-cancel"
+                            onClick={onCancel}
+                            disabled={isLoading}
+                        >
+                            痍⑥냼
+                        </button>
+
+                        <button
+                            type="submit"
+                            className="btn-create"
+                            disabled={isLoading}
+                        >
+                            {isLoading
+                                ? "?앹꽦 以?.."
+                                : "諛??앹꽦?섍퀬 ?낆옣?섍린"}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\RoomJoin.css ===
+
+.room-join-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #f5f7fb;
+}
+
+.room-join-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 36px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+}
+
+.room-join-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.room-join-header h2 {
+    margin-bottom: 12px;
+    font-size: 25px;
+}
+
+.room-join-header p {
+    color: #666;
+    font-size: 14px;
+}
+
+.room-join-card label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.room-join-card input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 15px;
+    border: 1px solid #d6dce5;
+    border-radius: 10px;
+    font-size: 22px;
+    text-align: center;
+    letter-spacing: 5px;
+}
+
+.room-join-error {
+    margin-top: 12px;
+    color: #e53935;
+    font-size: 13px;
+}
+
+.room-join-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.room-join-buttons button {
+    flex: 1;
+    padding: 14px;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.room-join-buttons button:first-child {
+    background: #e9edf3;
+}
+
+.room-join-buttons button:last-child {
+    background: #3563e9;
+    color: white;
+}
+
+.room-join-buttons button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\RoomJoin.jsx ===
+
+import { useState } from "react";
+import "./RoomJoin.css";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+export default function RoomJoin({
+                                     accessToken,
+                                     onJoinSuccess,
+                                     onCancel
+                                 }) {
+    const [roomCode, setRoomCode] = useState("");
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const handleCodeChange = (e) => {
+        const value = e.target.value.replace(/\D/g, "").slice(0, 6);
+        setRoomCode(value);
+        setError("");
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!/^\d{6}$/.test(roomCode)) {
+            setError("珥덈? 肄붾뱶??6?먮━ ?レ옄?ъ빞 ?⑸땲??");
+            return;
+        }
+
+        if (!accessToken) {
+            setError("濡쒓렇???뺣낫媛 ?놁뒿?덈떎. 癒쇱? 濡쒓렇?명빐二쇱꽭??");
+            return;
+        }
+
+        setLoading(true);
+        setError("");
+
+        try {
+            const response = await fetch(
+                `${API_URL}/api/rooms/${roomCode}/join`,
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                }
+            );
+
+            if (!response.ok) {
+                if (response.status === 400) {
+                    throw new Error("珥덈? 肄붾뱶 ?뺤떇???щ컮瑜댁? ?딆뒿?덈떎.");
+                }
+
+                if (response.status === 401 ||
+                    response.status === 403) {
+                    throw new Error("濡쒓렇?몄씠 留뚮즺?섏뿀嫄곕굹 ?몄쬆???ㅽ뙣?덉뒿?덈떎.");
+                }
+
+                if (response.status === 404) {
+                    throw new Error("議댁옱?섏? ?딅뒗 諛⑹엯?덈떎.");
+                }
+
+                throw new Error("諛?李몄뿬???ㅽ뙣?덉뒿?덈떎.");
+            }
+
+            const result = await response.json();
+
+            if (!result.joined || !result.roomId) {
+                throw new Error("諛?李몄뿬 寃곌낵瑜??뺤씤?????놁뒿?덈떎.");
+            }
+
+            onJoinSuccess?.({
+                roomId: result.roomId,
+                code: result.roomCode,
+                newlyJoined: result.newlyJoined,
+            });
+        } catch (err) {
+            console.error("諛?李몄뿬 ?ㅻ쪟:", err);
+            setError(err.message || "?ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="room-join-wrapper">
+            <div className="room-join-card">
+                <div className="room-join-header">
+                    <h2>珥덈? 肄붾뱶濡?李몄뿬?섍린</h2>
+                    <p>移쒓뎄?먭쾶 諛쏆? 6?먮━ 珥덈? 肄붾뱶瑜??낅젰?댁＜?몄슂.</p>
+                </div>
+
+                <form onSubmit={handleSubmit}>
+                    <label htmlFor="inviteCode">珥덈? 肄붾뱶</label>
+                    <input
+                        id="inviteCode"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={roomCode}
+                        onChange={handleCodeChange}
+                        placeholder="6?먮━ ?レ옄 ?낅젰"
+                        disabled={loading}
+                        autoComplete="off"
+                    />
+
+                    {error && (
+                        <p className="room-join-error">{error}</p>
+                    )}
+
+                    <div className="room-join-buttons">
+                        <button
+                            type="button"
+                            onClick={onCancel}
+                            disabled={loading}
+                        >
+                            痍⑥냼
+                        </button>
+
+                        <button
+                            type="submit"
+                            disabled={loading || roomCode.length !== 6}
+                        >
+                            {loading ? "李몄뿬 以?.." : "諛?李몄뿬?섍린"}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\Signup.css ===
+
+.oj-signup-page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    background: #f8f9fc;
+    color: #222;
+    padding: 55px 20px 60px;
+    box-sizing: border-box;
+    font-family: Arial, "Noto Sans KR", sans-serif;
+}
+
+.oj-signup-header .oj-location-subtitle {
+    font-weight: 700;
+}
+
+.oj-signup-page * {
+    box-sizing: border-box;
+}
+
+.oj-signup-panel {
+    width: 100%;
+    max-width: 255px;
+}
+
+.oj-signup-header {
+    position: relative;
+    text-align: center;
+    margin-bottom: 32px;
+}
+
+.oj-signup-header h1 {
+    margin: 0;
+    color: #3c56c5;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+.oj-signup-header p {
+    font-size: 11px;
+    margin-top: 10px;
+}
+
+.oj-back {
+    position: absolute;
+    left: 0;
+    top: -2px;
+    border: none;
+    background: none;
+    font-size: 27px;
+    cursor: pointer;
+    color: #222;
+}
+
+.oj-avatar-section {
+    display: flex;
+    justify-content: center;
+    margin: 25px 0 18px;
+}
+
+.oj-avatar-button {
+    position: relative;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.oj-avatar {
+    border-radius: 50%;
+    background: #ddd;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    color: #aaa;
+}
+
+.oj-avatar--large {
+    width: 88px;
+    height: 88px;
+    font-size: 48px;
+}
+
+.oj-avatar--preview {
+    width: 92px;
+    height: 92px;
+    font-size: 48px;
+    flex-shrink: 0;
+}
+
+.oj-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.oj-avatar-edit {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 23px;
+    height: 23px;
+    background: #4964e6;
+    color: #fff;
+    border-radius: 50%;
+    font-size: 17px;
+    line-height: 23px;
+}
+
+.oj-field {
+    margin-bottom: 17px;
+}
+
+.oj-field label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 11px;
+}
+
+.oj-field strong {
+    color: #e18440;
+}
+
+.oj-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 37px;
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 11px;
+    padding: 0 12px;
+}
+
+.oj-input-wrap:focus-within {
+    border-color: #4b65e7;
+    box-shadow: 0 0 0 2px rgba(75, 101, 231, 0.1);
+}
+
+.oj-input-wrap span {
+    color: #888;
+    font-size: 18px;
+}
+
+.oj-input-wrap input {
+    width: 100%;
+    min-width: 0;
+    outline: none;
+    border: none;
+    background: transparent;
+    color: #333;
+    font-size: 11px;
+}
+
+.oj-input-wrap input::placeholder {
+    color: #999;
+}
+
+.oj-agreements {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin: 22px 0;
+}
+
+.oj-agreements label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.oj-agreements input {
+    accent-color: #4964e6;
+}
+
+.oj-primary-button {
+    width: 100%;
+    min-height: 37px;
+    background: #4964e6;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+.oj-primary-button:hover {
+    background: #3953cb;
+}
+
+.oj-primary-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.oj-secondary-button {
+    width: 100%;
+    border: 1px solid #dbe1fa;
+    color: #4964e6;
+    background: white;
+    padding: 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 11px;
+    margin: 12px 0;
+}
+
+.oj-feedback {
+    font-size: 11px;
+    line-height: 1.6;
+    color: #e53935;
+    margin: 12px 0;
+}
+
+.oj-location-search {
+    margin-top: 30px;
+    border-radius: 22px;
+}
+
+.oj-map-placeholder {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 155px;
+    border-radius: 12px;
+    background: #e9efe7;
+    margin: 10px 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.oj-map-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+            linear-gradient(32deg, transparent 46%, white 47%, white 51%, transparent 52%),
+            linear-gradient(-38deg, transparent 40%, #fff 41%, #fff 44%, transparent 45%);
+    background-size: 90px 80px;
+    opacity: 0.7;
+}
+
+.oj-map-pin {
+    position: absolute;
+    top: 43px;
+    font-size: 28px;
+}
+
+.oj-map-placeholder p {
+    position: relative;
+    margin-top: 72px;
+    font-size: 11px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.oj-map-placeholder small {
+    display: block;
+    margin-top: 5px;
+    color: #777;
+    font-size: 9px;
+    font-weight: normal;
+}
+
+.oj-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.oj-profile-modal {
+    width: 100%;
+    max-width: 395px;
+    background: white;
+    border-radius: 12px;
+    padding: 17px 20px 23px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+}
+
+.oj-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.oj-modal-header h2 {
+    font-size: 14px;
+    margin: 0;
+}
+
+.oj-modal-header button {
+    border: 0;
+    background: transparent;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.oj-modal-content {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 17px;
+}
+
+.oj-avatar-options {
+    display: grid;
+    grid-template-columns: repeat(4, 52px);
+    gap: 8px;
+}
+
+.oj-avatar-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 50%;
+    background: #ddd;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.oj-avatar-option:hover {
+    outline: 2px solid #4964e6;
+}
+
+@media (max-width: 450px) {
+    .oj-signup-page {
+        padding-top: 40px;
+    }
+
+    .oj-modal-content {
+        flex-direction: column;
+    }
+
+    .oj-profile-modal {
+        max-width: 320px;
+    }
+}
+
+.oj-agreement-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.oj-agreement-row label {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+}
+
+.oj-agreement-row input[type="checkbox"] {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.oj-terms-view {
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #777;
+    font-size: 11px;
+    text-decoration: underline;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\Signup.jsx ===
+import { useEffect, useState } from "react";
+import {
+    getEmailVError,
+    getPasswordVError,
+    validateImageFile
+} from "../utils/validation";
+import SignupTerms from "./SignupTerms";
+import "./Signup.css";
+import LocationModal from "./LocationModal";
+import { validateSeoulLocation } from "../utils/seoulRange";
+
+const DEFAULT_AVATARS = ["?뫀", "?맩", "?맯", "?맧", "?맶", "?맻", "?쫲"];
+
+export default function Signup({ onBackToLogin }) {
+    const [step, setStep] = useState(1);
+    const [showProfileModal, setShowProfileModal] = useState(false);
+
+    const [nickname, setNickname] = useState("");
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [passwordConfirm, setPasswordConfirm] = useState("");
+
+    const [terms, setTerms] = useState(false);
+    const [privacy, setPrivacy] = useState(false);
+    const [marketing, setMarketing] = useState(false);
+
+    const [avatar, setAvatar] = useState("?뫀");
+    const [imagePreview, setImagePreview] = useState(null);
+    const [imageFile, setImageFile] = useState(null);
+    const [address, setAddress] = useState("");
+    const [coords, setCoords] = useState(null);
+    const [showLocationModal, setShowLocationModal] = useState(false);
+    const [message, setMessage] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        return () => {
+            if (imagePreview) URL.revokeObjectURL(imagePreview);
+        };
+    }, [imagePreview]);
+
+    const [activeTerms, setActiveTerms] = useState(null);
+
+
+    const handleImageUpload = async (e) => {
+        const file = e.target.files?.[0];
+
+        // 媛숈? ?뚯씪???ㅼ떆 ?좏깮?대룄 onChange ?ㅽ뻾
+        e.target.value = "";
+
+        if (!file) return;
+
+        try {
+            const error = await validateImageFile(file);
+
+            if (error) {
+                setMessage(error);
+                return;
+            }
+
+            // 湲곗〈 誘몃━蹂닿린 ?대?吏 ?뺣━
+            setImageFile(file);
+            setImagePreview(URL.createObjectURL(file));
+            setShowProfileModal(false);
+            setMessage("");
+
+        } catch (error) {
+            console.error("?꾨줈???ъ쭊 寃利??ㅻ쪟:", error);
+            setMessage("?꾨줈???ъ쭊???뺤씤?섎뒗 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        }
+    };
+
+
+    const selectAvatar = (item) => {
+        setAvatar(item);
+        setImagePreview(null);
+        setImageFile(null);
+        setShowProfileModal(false);
+    };
+
+
+    const validateProfile = () => {
+        // ?됰꽕??寃??
+        if (!nickname.trim()) {
+            return "?됰꽕?꾩쓣 ?낅젰?댁＜?몄슂.";
+        }
+
+        // ?대찓??寃??
+        const emailError = getEmailVError(email);
+        if (emailError) {
+            return emailError;
+        }
+
+        // 鍮꾨?踰덊샇 寃??
+        const passwordError = getPasswordVError(password);
+        if (passwordError) {
+            return passwordError;
+        }
+
+        // 鍮꾨?踰덊샇 ?뺤씤
+        if (password !== passwordConfirm) {
+            return "鍮꾨?踰덊샇媛 ?쇱튂?섏? ?딆뒿?덈떎.";
+        }
+
+        // ?꾩닔 ?쎄? ?뺤씤
+        if (!terms || !privacy) {
+            return "?꾩닔 ?쎄???紐⑤몢 ?숈쓽?댁＜?몄슂.";
+        }
+
+        return "";
+    };
+
+
+    const handleNext = (e) => {
+        e.preventDefault();
+
+        const error = validateProfile();
+        if (error) {
+            setMessage(error);
+            return;
+        }
+
+        setMessage("");
+        setStep(2);
+    };
+
+    const handleCurrentLocation = () => {
+        if (!navigator.geolocation) {
+            setMessage("??釉뚮씪?곗????꾩튂 湲곕뒫??吏?먰븯吏 ?딆뒿?덈떎.");
+            return;
+        }
+
+        setLoading(true);
+        setMessage("");
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+
+                setCoords({ latitude, longitude });
+                setAddress(`${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
+                setMessage("?꾩옱 ?꾩튂 醫뚰몴瑜?媛?몄솕?듬땲??");
+                setLoading(false);
+            },
+            () => {
+                setMessage("?꾩옱 ?꾩튂瑜?媛?몄삤吏 紐삵뻽?듬땲?? ?꾩튂 沅뚰븳???뺤씤?댁＜?몄슂.");
+                setLoading(false);
+            },
+            { timeout: 5000, enableHighAccuracy: true }
+        );
+    };
+    const handleLocationConfirm = async (location) => {
+        const { lat, lng, address } = location;
+
+        try {
+            const check = await validateSeoulLocation({ lat, lng });
+
+            if (!check.ok) {
+                setMessage(check.message || "?쒖슱?밸퀎?????꾩튂瑜??좏깮?댁＜?몄슂.");
+                return;
+            }
+
+            setCoords({
+                latitude: lat,
+                longitude: lng
+            });
+
+            setAddress(address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+
+            setMessage("?꾩튂媛 ?뺤긽?곸쑝濡??좏깮?섏뿀?듬땲??");
+            setShowLocationModal(false);
+
+        } catch (error) {
+            console.error("?꾩튂 寃利??ㅻ쪟:", error);
+            setMessage("?꾩튂 寃利?以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+        }
+    };
+
+
+    const handleComplete = async () => {
+        // ?뚯썝媛???뺣낫 理쒖쥌 寃利?
+        const validationError = validateProfile();
+
+        if (validationError) {
+            setMessage(validationError);
+            return;
+        }
+
+        // 湲곕낯 ?꾩튂 寃利?
+        if (!address.trim() || !coords) {
+            setMessage("湲곕낯 ?꾩튂瑜?癒쇱? ?ㅼ젙?댁＜?몄슂.");
+            return;
+        }
+
+        if (loading) return;
+
+        setLoading(true);
+        setMessage("");
+
+        try {
+            const API_URL =
+                (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+            const response = await fetch(`${API_URL}/api/auth/signup`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password: password,
+                }),
+            });
+
+            if (!response.ok) {
+                if (response.status === 400) {
+                    throw new Error("?대찓???먮뒗 鍮꾨?踰덊샇 ?뺤떇???뺤씤?댁＜?몄슂.");
+                }
+
+                if (response.status === 429) {
+                    throw new Error("?뚯썝媛???붿껌???덈Т 留롮뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄?댁＜?몄슂.");
+                }
+
+                throw new Error("?뚯썝媛???붿껌???ㅽ뙣?덉뒿?덈떎.");
+            }
+
+            const result = await response.json();
+
+            setMessage(
+                result.message ||
+                "?뚯썝媛???붿껌???묒닔?섏뿀?듬땲?? ?대찓???몄쬆???뺤씤?댁＜?몄슂."
+            );
+
+            // ?뚯썝媛???붿껌 ?깃났 ???덈궡
+            window.alert(
+                "?뚯썝媛???붿껌???묒닔?섏뿀?듬땲??\n" +
+                "?대찓???몄쬆???꾩슂??寃쎌슦 硫붿씪???뺤씤????濡쒓렇?명빐二쇱꽭??"
+            );
+
+            onBackToLogin?.();
+
+        } catch (error) {
+            console.error("?뚯썝媛???붿껌 ?ㅽ뙣:", error.message);
+            setMessage(error.message || "?뚯썝媛??以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.");
+
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const Avatar = ({ size = "large" }) => (
+        <div className={`oj-avatar oj-avatar--${size}`}>
+            {imagePreview ? (
+                <img src={imagePreview} alt="?좏깮???꾨줈?? />
+            ) : (
+                <span>{avatar}</span>
+            )}
+        </div>
+    );
+
+    return (
+        <div className="oj-signup-page">
+            <div className="oj-signup-panel">
+                <header className="oj-signup-header">
+                    <button
+                        type="button"
+                        className="oj-back"
+                        onClick={() => {
+                            if (step === 2) {
+                                setStep(1);
+                                setMessage("");
+                            } else {
+                                onBackToLogin?.();
+                            }
+                        }}
+                        aria-label="?ㅻ줈 媛湲?
+                    >
+                        ??
+                    </button>
+
+                    <h1>{step === 1 ? "?뚯썝媛?? : "?꾩튂 ?ㅼ젙"}</h1>
+                    <p className={step === 2 ? "oj-location-subtitle" : ""}>
+                        {step === 1
+                            ? "?꾨줈?꾩쓣 ?낅젰?댁＜?몄슂"
+                            : "??湲곕낯 ?꾩튂瑜??좏깮?댁＜?몄슂"}
+                    </p>
+                </header>
+
+                {step === 1 ? (
+                    <form onSubmit={handleNext}>
+                        <div className="oj-avatar-section">
+                            <button
+                                type="button"
+                                className="oj-avatar-button"
+                                onClick={() => setShowProfileModal(true)}
+                                aria-label="?꾨줈???ъ쭊 ?좏깮"
+                            >
+                                <Avatar />
+                                <span className="oj-avatar-edit">+</span>
+                            </button>
+                        </div>
+
+                        <div className="oj-field">
+                            <label htmlFor="oj-nickname">
+                                ?됰꽕??<strong>*</strong>
+                            </label>
+                            <div className="oj-input-wrap">
+                                <span>??/span>
+                                <input
+                                    id="oj-nickname"
+                                    value={nickname}
+                                    onChange={(e) => setNickname(e.target.value)}
+                                    placeholder="username"
+                                    autoComplete="nickname"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="oj-field">
+                            <label htmlFor="oj-email">
+                                ?대찓??<strong>*</strong>
+                            </label>
+                            <div className="oj-input-wrap">
+                                <span>??/span>
+                                <input
+                                    id="oj-email"
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    placeholder="example@email.com"
+                                    autoComplete="email"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="oj-field">
+                            <label htmlFor="oj-password">
+                                鍮꾨?踰덊샇 <strong>*</strong>
+                            </label>
+                            <div className="oj-input-wrap">
+                                <span>??/span>
+                                <input
+                                    id="oj-password"
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    placeholder="8~20??/ 臾몄옄쨌?レ옄쨌?뱀닔臾몄옄 以?2醫낅쪟"
+                                    autoComplete="new-password"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="oj-field">
+                            <label htmlFor="oj-confirm">
+                                鍮꾨?踰덊샇 ?뺤씤 <strong>*</strong>
+                            </label>
+                            <div className="oj-input-wrap">
+                                <span>??/span>
+                                <input
+                                    id="oj-confirm"
+                                    type="password"
+                                    value={passwordConfirm}
+                                    onChange={(e) => setPasswordConfirm(e.target.value)}
+                                    placeholder="鍮꾨?踰덊샇瑜??ㅼ떆 ?낅젰?섏꽭??
+                                    autoComplete="new-password"
+                                />
+                            </div>
+                        </div>
+
+
+                        <div className="oj-agreements">
+                            <div className="oj-agreement-row">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={terms}
+                                        onChange={(e) => setTerms(e.target.checked)}
+                                    />
+                                    [?꾩닔] ?쒕퉬???댁슜?쎄? ?숈쓽
+                                </label>
+                                <button
+                                    type="button"
+                                    className="oj-terms-view"
+                                    onClick={() => setActiveTerms("service")}
+                                >
+                                    ?댁슜 蹂닿린
+                                </button>
+                            </div>
+
+                            <div className="oj-agreement-row">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={privacy}
+                                        onChange={(e) => setPrivacy(e.target.checked)}
+                                    />
+                                    [?꾩닔] 媛쒖씤?뺣낫 ?섏쭛 諛??댁슜 ?숈쓽
+                                </label>
+                                <button
+                                    type="button"
+                                    className="oj-terms-view"
+                                    onClick={() => setActiveTerms("privacy")}
+                                >
+                                    ?댁슜 蹂닿린
+                                </button>
+                            </div>
+
+                            <div className="oj-agreement-row">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={marketing}
+                                        onChange={(e) => setMarketing(e.target.checked)}
+                                    />
+                                    [?좏깮] 留덉????뺣낫 ?섏떊 ?숈쓽
+                                </label>
+                                <button
+                                    type="button"
+                                    className="oj-terms-view"
+                                    onClick={() => setActiveTerms("marketing")}
+                                >
+                                    ?댁슜 蹂닿린
+                                </button>
+                            </div>
+                        </div>
+
+
+                        {message && (
+                            <p className="oj-feedback" role="status">{message}</p>
+                        )}
+
+                        <button className="oj-primary-button" type="submit">
+                            ?쒖옉?섍린
+                        </button>
+                    </form>
+                ) : (
+                    <div className="oj-location-step">
+                        <div className="oj-input-wrap oj-location-search">
+                            <span>??/span>
+                            <input
+                                value={address}
+                                onChange={(e) => {
+                                    setAddress(e.target.value);
+                                    setCoords(null);
+                                }}
+                                placeholder="???꾩튂 李얘린..."
+                            />
+                        </div>
+
+                        <button
+                            type="button"
+                            className="oj-secondary-button"
+                            onClick={() => setShowLocationModal(true)}
+                        >
+                            ???꾩옱 ?꾩튂 ?ㅼ젙?섍린
+                        </button>
+
+                        <div className="oj-signup-location-picker">
+                            {coords && (
+                                <div className="oj-selected-location">
+                                    <strong>?좏깮???꾩튂</strong>
+                                    <p>{address}</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {message && (
+                            <p className="oj-feedback" role="status">{message}</p>
+                        )}
+
+                        <button
+                            type="button"
+                            className="oj-primary-button"
+                            onClick={handleComplete}
+                            disabled={loading}
+                        >
+                            {loading ? "?뚯썝媛??泥섎━ 以?.." : "???꾩튂濡??ㅼ젙 ?꾨즺?섍린"}
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {showProfileModal && (
+                <div
+                    className="oj-modal-backdrop"
+                    onClick={() => setShowProfileModal(false)}
+                >
+                    <div
+                        className="oj-profile-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="?꾨줈???ъ쭊 ?몄쭛"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="oj-modal-header">
+                            <h2>?꾨줈???ъ쭊 ?몄쭛</h2>
+                            <button
+                                type="button"
+                                onClick={() => setShowProfileModal(false)}
+                                aria-label="?リ린"
+                            >
+                                횞
+                            </button>
+                        </div>
+
+                        <div className="oj-modal-content">
+                            <Avatar size="preview" />
+                            <div className="oj-avatar-options">
+                                <label className="oj-avatar-option oj-upload">
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png"
+                                        onChange={handleImageUpload}
+                                        hidden
+                                    />
+                                    竊?
+                                </label>
+                                {DEFAULT_AVATARS.map((item, index) => (
+                                    <button
+                                        type="button"
+                                        key={index}
+                                        className="oj-avatar-option"
+                                        onClick={() => selectAvatar(item)}
+                                        aria-label={`湲곕낯 ?꾨줈??${index + 1}`}
+                                    >
+                                        {item}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {activeTerms && (
+                <SignupTerms
+                    type={activeTerms}
+                    onClose={() => setActiveTerms(null)}
+                />
+            )}
+
+            {/* ?뚯썝媛???꾩튂 ?ㅼ젙??移댁뭅?ㅻ㏊ 紐⑤떖 */}
+            {showLocationModal && (
+                <LocationModal
+                    onClose={() => setShowLocationModal(false)}
+                    onConfirm={handleLocationConfirm}
+                />
+            )}
+        </div>
+    );
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\SignupTerms.css ===
+
+.oj-terms-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.oj-terms-modal {
+    width: 100%;
+    max-width: 520px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 18px;
+    background: white;
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.18);
+}
+
+.oj-terms-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid #eee;
+}
+
+.oj-terms-header h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: #222;
+}
+
+.oj-terms-header button {
+    border: none;
+    background: transparent;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.oj-terms-body {
+    overflow-y: auto;
+    padding: 20px 24px;
+    line-height: 1.7;
+}
+
+.oj-terms-body section {
+    margin-bottom: 22px;
+}
+
+.oj-terms-body h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+}
+
+.oj-terms-body p {
+    margin: 0;
+    color: #555;
+    font-size: 14px;
+    white-space: pre-line;
+}
+
+.oj-terms-footer {
+    padding: 16px 24px;
+    border-top: 1px solid #eee;
+}
+
+.oj-terms-footer button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #4964e6;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.oj-agreement-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.oj-agreement-row label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.oj-terms-view {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #777;
+    text-decoration: underline;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\components\SignupTerms.jsx ===
+
+import { useEffect } from "react";
+import "./SignupTerms.css";
+
+const TERMS = {
+    service: {
+        title: "?쒕퉬???댁슜?쎄?",
+        sections: [
+            {
+                heading: "??議?(紐⑹쟻)",
+                text: "蹂??쎄?? 泥?텧?대엺 ???媛쒕컻???ㅼ옉援??쒕퉬?ㅼ쓽 ?댁슜 議곌굔怨??ъ슜??諛??댁쁺?먯쓽 沅뚮━? ?섎Т瑜??뺥븯??寃껋쓣 紐⑹쟻?쇰줈 ?⑸땲??"
+            },
+            {
+                heading: "??議?(?쒕퉬???댁슜)",
+                text: "?ㅼ옉援먮뒗 ?щ윭 ?ъ슜?먯쓽 異쒕컻 ?꾩튂瑜?諛뷀깢?쇰줈 ?以묎탳???대룞 ?쒓컙??鍮꾧탳?섍퀬, 紐⑥엫 ?μ냼 ?꾨낫瑜?異붿쿇?섎뒗 ?쒕퉬?ㅼ엯?덈떎. ?ъ슜?먮뒗 紐⑥엫 諛⑹쓣 ?앹꽦?섍퀬 援ъ꽦?먭낵 ?μ냼瑜?怨듭쑀?????덉뒿?덈떎."
+            },
+            {
+                heading: "??議?(?뚯썝???섎Т)",
+                text: "?ъ슜?먮뒗 ?뺥솗???뺣낫瑜??쒓났?섍퀬, ??몄쓽 怨꾩젙??臾대떒?쇰줈 ?ъ슜?섍굅???쒕퉬???댁쁺??諛⑺빐?댁꽌?????⑸땲??"
+            },
+            {
+                heading: "??議?(?μ냼 異붿쿇 ?덈궡)",
+                text: "?쒕퉬?ㅺ? ?쒓났?섎뒗 ?대룞 ?쒓컙怨?異붿쿇 ?μ냼???몃? 吏??諛?援먰넻?뺣낫???곕씪 ?щ씪吏????덉뒿?덈떎. ?ㅼ젣 ?대룞 ??理쒖떊 援먰넻?뺣낫瑜??뺤씤?섏떆湲?諛붾엻?덈떎."
+            },
+            {
+                heading: "??議?(?쒕퉬??蹂寃?",
+                text: "?쒕퉬?ㅻ뒗 媛쒕컻 諛??댁쁺 ?곹솴???곕씪 湲곕뒫??蹂寃쎈릺嫄곕굹 ?쇱떆?곸쑝濡?以묐떒?????덉쑝硫? 以묒슂??蹂寃??ы빆? 媛?ν븳 諛⑸쾿?쇰줈 ?덈궡?⑸땲??"
+            },
+            {
+                heading: "??議?(?쎄???蹂寃?",
+                text: "?쎄???蹂寃쏀븯??寃쎌슦 蹂寃??댁슜怨??곸슜 ?쒖젏???ъ슜?먯뿉寃??덈궡?⑸땲??"
+            }
+        ]
+    },
+    privacy: {
+        title: "媛쒖씤?뺣낫 ?섏쭛 諛??댁슜 ?숈쓽",
+        sections: [
+            {
+                heading: "1. ?섏쭛 諛??댁슜 紐⑹쟻",
+                text: "?뚯썝 ?앸퀎 諛?怨꾩젙 愿由? ?꾨줈???ㅼ젙, 紐⑥엫 諛?李몄뿬, 異쒕컻 ?꾩튂 湲곕컲 紐⑥엫 ?μ냼 異붿쿇???꾪빐 媛쒖씤?뺣낫瑜??댁슜?⑸땲??"
+            },
+            {
+                heading: "2. ?섏쭛 ??ぉ",
+                text: "?꾩닔: ?대찓?? 鍮꾨?踰덊샇, ?됰꽕?? ?쒕퉬???댁슜???꾪븳 湲곕낯 ?꾩튂 ?뺣낫(二쇱냼 諛?醫뚰몴). ?좏깮: ?꾨줈???대?吏. 紐⑥엫 湲곕뒫 ?댁슜 ???ъ슜?먭? ?ㅼ젙??諛⑸퀎 異쒕컻 ?꾩튂 諛?紐⑥엫 ?뺣낫媛 異붽?濡?泥섎━?????덉뒿?덈떎."
+            },
+            {
+                heading: "3. 蹂댁쑀 諛??댁슜 湲곌컙",
+                text: "?먯튃?곸쑝濡??뚯썝 ?덊눜 ?쒓퉴吏 蹂댁쑀?섎ŉ, ?덊눜 ?꾩뿉??愿??踰뺣졊???곕Ⅸ 蹂댁〈 ?섎Т媛 ?덈뒗 寃쎌슦瑜??쒖쇅?섍퀬 ??젣?⑸땲?? ?ㅼ젣 ??젣 ?덉감? 諛깆뾽 ?곗씠??蹂닿? 湲곌컙? ?쒕퉬???댁쁺 ?뺤콉???곕씪 ?뺤젙?댁빞 ?⑸땲??"
+            },
+            {
+                heading: "4. ?숈쓽 嫄곕? 沅뚮━ 諛?遺덉씠??,
+                text: "?ъ슜?먮뒗 媛쒖씤?뺣낫 ?섏쭛 諛??댁슜???숈쓽?섏? ?딆쓣 沅뚮━媛 ?덉뒿?덈떎. ?ㅻ쭔 ?뚯썝媛??諛?紐⑥엫 ?μ냼 異붿쿇???꾩슂???꾩닔 ?뺣낫??泥섎━媛 遺덇??ν븯硫??대떦 ?쒕퉬?ㅻ? ?댁슜?????놁뒿?덈떎."
+            },
+            {
+                heading: "5. ?꾩튂 ?뺣낫 ?덈궡",
+                text: "?꾩옱 ?꾩튂 湲곕뒫???ъ슜?섎뒗 寃쎌슦 釉뚮씪?곗??먯꽌 ?꾩튂 ?묎렐 沅뚰븳???붿껌?⑸땲?? ?ъ슜?먭? 沅뚰븳???덉슜??寃쎌슦?먮쭔 ?꾩튂瑜?媛?몄삤硫? 沅뚰븳??嫄곕??섎㈃ 二쇱냼 寃?????ㅻⅨ ?낅젰 諛⑸쾿???댁슜?????덈룄濡????덉젙?낅땲??"
+            }
+        ]
+    },
+    marketing: {
+        title: "留덉????뺣낫 ?섏떊 ?숈쓽 (?좏깮)",
+        sections: [
+            {
+                heading: "1. ?댁슜 紐⑹쟻",
+                text: "?ㅼ옉援??쒕퉬?ㅼ쓽 ?덈줈??湲곕뒫, ?쒕퉬???뚯떇 諛??대깽?몃? ?덈궡?섍린 ?꾪븳 ?좏깮???숈쓽?낅땲??"
+            },
+            {
+                heading: "2. ?댁슜 ??ぉ 諛?諛⑸쾿",
+                text: "?대찓??二쇱냼瑜??댁슜???덈궡瑜??덉젙?섍퀬 ?덉뒿?덈떎. ?ㅼ젣 留덉????덈궡 湲곕뒫???꾩엯?섎뒗 寃쎌슦 諛쒖넚 諛⑹떇怨??댁쁺 二쇱껜瑜??뺤젙?댁빞 ?⑸땲??"
+            },
+            {
+                heading: "3. 蹂댁쑀 諛??댁슜 湲곌컙",
+                text: "?숈쓽 泥좏쉶 ?먮뒗 ?뚯썝 ?덊눜 ?쒓퉴吏 ?댁슜?섎뒗 寃껋쓣 ?먯튃?쇰줈 ?섎ŉ, ?ㅼ젣 ?댁쁺 ?뺤콉???곕씪 ?뺤젙?댁빞 ?⑸땲??"
+            },
+            {
+                heading: "4. ?숈쓽 嫄곕? 諛?泥좏쉶",
+                text: "?숈쓽瑜?嫄곕??섎뜑?쇰룄 ?뚯썝媛?낃낵 湲곕낯 ?쒕퉬???댁슜?먮뒗 ?쒗븳???놁뒿?덈떎. ?ъ슜?먮뒗 ?몄젣?좎? ?숈쓽瑜?泥좏쉶?????덉뼱???⑸땲??"
+            }
+        ]
+    }
+};
+
+export default function SignupTerms({ type, onClose }) {
+    const terms = TERMS[type];
+
+    useEffect(() => {
+        if (!terms) return;
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") onClose();
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [terms, onClose]);
+
+    if (!terms) return null;
+
+    return (
+        <div
+            className="oj-terms-backdrop"
+            onClick={onClose}
+        >
+            <div
+                className="oj-terms-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="oj-terms-title"
+                onClick={(event) => event.stopPropagation()}
+            >
+                <div className="oj-terms-header">
+                    <h2 id="oj-terms-title">{terms.title}</h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="?쎄? ?リ린"
+                    >
+                        횞
+                    </button>
+                </div>
+
+                <div className="oj-terms-body">
+                    {terms.sections.map((section) => (
+                        <section key={section.heading}>
+                            <h3>{section.heading}</h3>
+                            <p>{section.text}</p>
+                        </section>
+                    ))}
+                </div>
+
+                <div className="oj-terms-footer">
+                    <button type="button" onClick={onClose}>
+                        ?뺤씤
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\hooks\useGeolocation.js ===
+import { useState, useCallback } from "react";
+
+// 吏??珥덇린 以묒떖 ?쒖떆?? 李몄뿬??異쒕컻吏濡??ъ슜?섏? 留?寃?
+export const DEFAULT_LOCATION = { lat: 37.5665, lng: 126.978 };
+
+const ERROR_MESSAGES = {
+  0: "??釉뚮씪?곗????꾩튂 湲곕뒫??吏?먰븯吏 ?딆뒿?덈떎.",
+  1: "?꾩튂 沅뚰븳??嫄곕??섏뿀?듬땲?? 釉뚮씪?곗? ?ㅼ젙?먯꽌 ?꾩튂 沅뚰븳???덉슜??二쇱꽭??",
+  2: "?꾩옱 ?꾩튂瑜??뺤씤?????놁뒿?덈떎. GPS ?먮뒗 ?ㅽ듃?뚰겕 ?곹깭瑜??뺤씤??二쇱꽭??",
+  3: "?꾩튂 ?뺤씤 ?쒓컙??珥덇낵?섏뿀?듬땲?? ?ㅼ떆 ?쒕룄??二쇱꽭??",
+};
+
+export default function useGeolocation() {
+  const [status, setStatus] = useState("idle"); // idle | loading | success | error
+  const [error, setError] = useState(null);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  const locate = useCallback(() => {
+    return new Promise((resolve) => {
+      const fallback = (code) => {
+        setError(ERROR_MESSAGES[code] ?? ERROR_MESSAGES[2]);
+        setStatus("error");
+        resolve({ ok: false, code, denied: code === 1 });
+      };
+
+      if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+        fallback(0);
+        return;
+      }
+
+      setStatus("loading");
+      setError(null);
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setStatus("success");
+          resolve({
+            ok: true,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+        },
+        (err) => fallback(err.code),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    });
+  }, []);
+
+  return { status, error, clearError, locate };
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\services\kakaoMapService.js ===
+let kakaoSdkPromise;
+
+export function loadKakaoMaps() {
+  if (typeof window === "undefined") {
+	return Promise.reject(new Error("移댁뭅?ㅻ㏊? 釉뚮씪?곗??먯꽌留??ъ슜?????덉뒿?덈떎."));
+  }
+
+  if (window.kakao?.maps?.services) {
+	return Promise.resolve(window.kakao);
+  }
+
+  if (kakaoSdkPromise) {
+	return kakaoSdkPromise;
+  }
+
+  const appKey = import.meta.env.VITE_KAKAO_MAP_KEY?.trim();
+  if (!appKey) {
+	return Promise.reject(
+	  new Error("frontend/.env.local??VITE_KAKAO_MAP_KEY瑜??ㅼ젙??二쇱꽭??"),
+	);
+  }
+
+  kakaoSdkPromise = new Promise((resolve, reject) => {
+	const script = document.createElement("script");
+	script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&libraries=services&autoload=false`;
+	script.async = true;
+	script.onload = () => {
+	  const kakao = window.kakao;
+	  if (!kakao?.maps?.load) {
+		reject(new Error("移댁뭅?ㅻ㏊ SDK瑜?珥덇린?뷀븷 ???놁뒿?덈떎."));
+		return;
+	  }
+
+	  kakao.maps.load(() => {
+		if (kakao.maps.services) {
+		  resolve(kakao);
+		} else {
+		  reject(new Error("移댁뭅?ㅻ㏊ Services ?쇱씠釉뚮윭由щ? 遺덈윭?ㅼ? 紐삵뻽?듬땲??"));
+		}
+	  });
+	};
+	script.onerror = () => reject(new Error("移댁뭅?ㅻ㏊ SDK瑜?遺덈윭?ㅼ? 紐삵뻽?듬땲??"));
+	document.head.appendChild(script);
+  }).catch((error) => {
+	kakaoSdkPromise = undefined;
+	throw error;
+  });
+
+  return kakaoSdkPromise;
+}
+
+/**
+ * Search Kakao Places by keyword. An empty result is returned when no place matches.
+ * @param {string} keyword
+ * @returns {Promise<Array<object>>}
+ */
+export async function searchPlacesByKeyword(keyword) {
+  if (typeof keyword !== "string" || !keyword.trim()) {
+	throw new Error("寃?됱뼱瑜??낅젰??二쇱꽭??");
+  }
+
+  const kakao = await loadKakaoMaps();
+  return new Promise((resolve, reject) => {
+	const places = new kakao.maps.services.Places();
+	places.keywordSearch(keyword.trim(), (data, status) => {
+	  if (status === kakao.maps.services.Status.OK) {
+		resolve(
+		  data.map((place) => ({
+			id: place.id,
+			placeName: place.place_name,
+			address: place.road_address_name || place.address_name,
+			lat: Number(place.y),
+			lng: Number(place.x),
+		  })),
+		);
+	  } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
+		resolve([]);
+	  } else {
+		reject(new Error("?μ냼 寃?됱뿉 ?ㅽ뙣?덉뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄??二쇱꽭??"));
+	  }
+	});
+  });
+}
+
+/**
+ * Convert latitude and longitude to an address string.
+ * @param {number} lat
+ * @param {number} lng
+ * @returns {Promise<string>}
+ */
+export async function getAddressFromCoords(lat, lng) {
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+	throw new Error("?꾨룄??-90?먯꽌 90 ?ъ씠???レ옄?ъ빞 ?⑸땲??");
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+	throw new Error("寃쎈룄??-180?먯꽌 180 ?ъ씠???レ옄?ъ빞 ?⑸땲??");
+  }
+
+  const kakao = await loadKakaoMaps();
+  return new Promise((resolve, reject) => {
+	const geocoder = new kakao.maps.services.Geocoder();
+	geocoder.coord2Address(lng, lat, (result, status) => {
+	  if (status === kakao.maps.services.Status.OK && result.length > 0) {
+		const address =
+		  result[0].road_address?.address_name ||
+		  result[0].address?.address_name;
+		if (address) {
+		  resolve(address);
+		} else {
+		  reject(new Error("?대떦 醫뚰몴?먯꽌 二쇱냼 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎."));
+		}
+	  } else {
+		reject(new Error("?대떦 醫뚰몴??二쇱냼瑜?李얠쓣 ???놁뒿?덈떎."));
+	  }
+	});
+  });
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\services\originService.js ===
+import { getMyProfile } from "./profileService";
+import { searchPlacesByKeyword } from "./kakaoMapService";
+import { validateSeoulLocation } from "../utils/seoulRange";
+
+/**
+ * 留덉씠?섏씠吏????λ맂 湲곕낯 二쇱냼瑜?異쒕컻吏濡?蹂?섑븳??
+ * 諛섑솚: { ok: true, origin: { lat, lng, address, source } }
+ *     | { ok: false, reason, message }
+ */
+export async function resolveDefaultAddressOrigin() {
+  const profile = await getMyProfile();
+  const saved = profile.defaultAddress;
+
+  if (!saved || !saved.address) {
+    return {
+      ok: false,
+      reason: "no_default_address",
+      message: "?깅줉??湲곕낯 二쇱냼媛 ?놁뒿?덈떎. 留덉씠?섏씠吏?먯꽌 湲곕낯 二쇱냼瑜?癒쇱? ?깅줉??二쇱꽭??",
+    };
+  }
+
+  let { address, lat, lng } = saved;
+
+  // 媛????臾몄옄?대줈留???λ맂 二쇱냼??醫뚰몴媛 ?놁뼱??寃?됱쑝濡?醫뚰몴瑜?援ы븳??
+  if (lat == null || lng == null) {
+    try {
+      const places = await searchPlacesByKeyword(address);
+      if (places.length === 0) {
+        return {
+          ok: false,
+          reason: "geocode_failed",
+          message: "湲곕낯 二쇱냼???꾩튂瑜?李얠쓣 ???놁뒿?덈떎. 留덉씠?섏씠吏?먯꽌 二쇱냼瑜??ㅼ떆 ?좏깮??二쇱꽭??",
+        };
+      }
+      lat = places[0].lat;
+      lng = places[0].lng;
+    } catch {
+      return {
+        ok: false,
+        reason: "geocode_failed",
+        message: "二쇱냼 蹂?섏뿉 ?ㅽ뙣?덉뒿?덈떎. ?좎떆 ???ㅼ떆 ?쒕룄??二쇱꽭??",
+      };
+    }
+  }
+
+  const check = await validateSeoulLocation({ lat, lng, address });
+  if (!check.ok) return check;
+
+  return { ok: true, origin: { lat, lng, address, source: "default" } };
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\services\profileService.js ===
+// TODO: 諛깆뿏??API(GET/PATCH /api/v1/users/me)媛 ?뺤젙?섎㈃ ???뚯씪留?fetch濡?援먯껜
+const STORAGE_KEY = "ccer_mock_profile";
+
+const DEFAULT_PROFILE = {
+  nickname: "",
+  email: "test@example.com",
+  profileImageUrl: null, // 2.2.6(?꾨줈???ъ쭊)?먯꽌 ?곌껐
+  defaultAddress: null, // { address, lat, lng } ?먮뒗 null
+};
+
+// 湲곕낯 二쇱냼瑜???긽 { address, lat, lng } ?뺥깭濡?留욎텣??
+// 媛???쒖젏泥섎읆 臾몄옄?대쭔 ?덈뒗 寃쎌슦 lat/lng??null.
+function normalizeAddress(value) {
+  if (!value) return null;
+  if (typeof value === "string") return { address: value, lat: null, lng: null };
+  return {
+    address: value.address ?? "",
+    lat: value.lat ?? null,
+    lng: value.lng ?? null,
+  };
+}
+
+export async function getMyProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const saved = raw ? JSON.parse(raw) : {};
+    const merged = { ...DEFAULT_PROFILE, ...saved };
+    return { ...merged, defaultAddress: normalizeAddress(merged.defaultAddress) };
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
+
+export async function updateMyProfile({ nickname, defaultAddress }) {
+  const current = await getMyProfile();
+  const next = {
+    ...current,
+    nickname,
+    defaultAddress: normalizeAddress(defaultAddress),
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  return next;
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\services\roomService.js ===
+// TODO: 諛깆뿏??GET /api/v1/rooms/{roomId}/members ?뺤젙 ??fetch濡?援먯껜
+// ?묐떟 ??嫄댁쓽 ?뺥깭 (2.3.7 WebSocket ?숆린?붿뿉?쒕룄 ?숈씪?섍쾶 ?ъ슜???덉젙):
+// { userId, nickname, color, address, lat, lng, isHost, me, hasOrigin }
+
+export async function getRoomMembers() {
+  return [
+    { userId: 1, nickname: "諛⑹옣", color: "#f4a6a6", address: "?쒖슱 ?몄썝援?, lat: 37.65, lng: 127.06, isHost: true, me: true, hasOrigin: true },
+    { userId: 2, nickname: "李몄뿬?륚", color: "#f6c9a0", address: "?쒖슱 媛뺣궓援?, lat: 37.4979, lng: 127.0276, isHost: false, hasOrigin: true },
+    { userId: 3, nickname: "李몄뿬?륛", color: "#f7e27a", address: null, lat: null, lng: null, isHost: false, hasOrigin: false },
+  ];
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\services\transitMeetingService.js ===
+const API_URL = import.meta.env.VITE_API_URL?.trim().replace(/\/$/, "") ?? "";
+
+export async function findBalancedMeetingPoints(members) {
+  let response;
+  try {
+	response = await fetch(`${API_URL}/api/v1/transit/meeting-points`, {
+	  method: "POST",
+	  headers: { "Content-Type": "application/json" },
+	  body: JSON.stringify({
+		members: members.map(({ name, lat, lng }) => ({ name, lat, lng })),
+	  }),
+	});
+  } catch {
+	throw new Error("?以묎탳??異붿쿇 ?쒕쾭???곌껐?????놁뒿?덈떎. 諛깆뿏??二쇱냼? ?ㅽ듃?뚰겕瑜??뺤씤??二쇱꽭??");
+  }
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+	throw new Error(payload?.message || "移댁뭅???以묎탳??寃쎈줈 議고쉶???ㅽ뙣?덉뒿?덈떎.");
+  }
+  if (!Array.isArray(payload)) {
+	throw new Error("?以묎탳??異붿쿇 ?쒕쾭?먯꽌 ?щ컮瑜댁? ?딆? ?묐떟??諛쏆븯?듬땲??");
+  }
+  return payload;
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\utils\seoulRange.js ===
+import { getAddressFromCoords } from "../services/kakaoMapService";
+
+export const SEOUL_BOUNDS = {
+  minLat: 37.413,
+  maxLat: 37.715,
+  minLng: 126.734,
+  maxLng: 127.19,
+};
+
+export const OUT_OF_SEOUL_MESSAGE =
+  "?꾩옱???쒖슱 吏??쭔 吏?먰빀?덈떎. ?쒖슱 ?덉쓽 ?꾩튂瑜??좏깮??二쇱꽭??";
+export const INVALID_LOCATION_MESSAGE =
+  "?꾩튂 ?뺣낫瑜??뺤씤?????놁뒿?덈떎. ?ㅼ떆 ?좏깮??二쇱꽭??";
+
+export function isInSeoulBounds(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= SEOUL_BOUNDS.minLat &&
+    lat <= SEOUL_BOUNDS.maxLat &&
+    lng >= SEOUL_BOUNDS.minLng &&
+    lng <= SEOUL_BOUNDS.maxLng
+  );
+}
+
+/**
+ * 異쒕컻吏 ?꾨낫媛 ?쒖슱?몄? 寃利?
+ * 諛섑솚: { ok: true } | { ok: false, reason, message }
+ */
+export async function validateSeoulLocation({ lat, lng, address }) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) {
+    return { ok: false, reason: "invalid", message: INVALID_LOCATION_MESSAGE };
+  }
+
+  // 1?④퀎: 醫뚰몴 踰붿쐞
+  if (!isInSeoulBounds(nLat, nLng)) {
+    return { ok: false, reason: "out_of_seoul", message: OUT_OF_SEOUL_MESSAGE };
+  }
+
+  // 2?④퀎: 二쇱냼媛 ?쒖슱濡??쒖옉?섎뒗吏
+  let text = address;
+  if (!text) {
+    try {
+      text = await getAddressFromCoords(nLat, nLng);
+    } catch {
+      // 二쇱냼 議고쉶 ?ㅽ뙣 ?쒖뿉??1?④퀎 寃곌낵留뚯쑝濡??듦낵
+      return { ok: true, verified: false };
+    }
+  }
+  if (text && !text.trim().startsWith("?쒖슱")) {
+    return { ok: false, reason: "out_of_seoul", message: OUT_OF_SEOUL_MESSAGE };
+  }
+  return { ok: true, verified: true };
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\utils\validation.js ===
+// ?대찓???좏슚??寃??
+export const validateEmail = (email) => {
+    const cleanEmail = email ? email.trim() : ""; //?욌뮘 怨듬갚 ?쒓굅??
+    const emailRegex = 
+        /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$/;
+    return emailRegex.test(cleanEmail);
+};
+
+// 鍮꾨?踰덊샇 ?좏슚??寃??
+export const validatePassword = (password) => {
+    if (typeof password !== "string") return false;
+    if (password.length < 8 || password.length>20){
+        return false;
+    }
+
+
+    if (!/^[\x21-\x7E]+$/.test(password)) {
+        return false;
+    }
+
+    const condition = [
+        /[A-Z]/.test(password), /[a-z]/.test(password),
+        /[0-9]/.test(password), /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/.test(password)
+    ];
+
+    return condition.filter(Boolean).length >= 2;
+};
+
+// ?먮윭硫붿떆吏(?대찓??
+export const getEmailVError = (email) => {
+    const trimmedEmail = email ? email.trim() : "";
+    if (!trimmedEmail) {
+        return "?대찓?쇱쓣 ?낅젰?섏꽭??;
+    }
+    if (!validateEmail(trimmedEmail)) {
+        return "?щ컮瑜??대찓???뺤떇???꾨떃?덈떎 (?? user@example.com)"
+    }
+
+    return "";
+};
+
+// ?먮윭硫붿떆吏 (鍮꾨?踰덊샇)
+export const getPasswordVError = (password) => {
+    if (!password){
+        return "鍮꾨?踰덊샇瑜??낅젰?섏꽭??;
+    }
+    if (password.length<8 || password.length>20) {
+        return "鍮꾨?踰덊샇??8???댁긽 20???댄븯濡??낅젰?댁빞 ?⑸땲??;
+    }
+
+    if (/\p{Extended_Pictographic}/u.test(password)) {
+        return "鍮꾨?踰덊샇???곷Ц ?臾몄옄, ?뚮Ц?? ?レ옄, ?뱀닔臾몄옄留??ъ슜?????덉뒿?덈떎";
+    }
+
+    if (!validatePassword(password)) {
+        return "鍮꾨?踰덊샇???곷Ц ?臾몄옄, ?뚮Ц?? ?レ옄, ?뱀닔臾몄옄 以?2醫낅쪟 ?댁긽??議고빀?댁뼱???⑸땲??;
+    }
+
+    return "";
+}
+
+export const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+
+export const validateImageFile = async (file) => {
+    if (!file) {
+        return "?뚯씪???좏깮?댁＜?몄슂.";
+    }
+
+    if (file.size > MAX_AVATAR_SIZE) {
+        return "?꾨줈???ъ쭊? 5MB ?댄븯?ъ빞 ?⑸땲??";
+    }
+
+    // ?뚯씪 ?욌?遺꾩쓣 ?쎌뼱 ?ㅼ젣 ?대?吏 ?뺤떇 ?뺤씤
+    const head = new Uint8Array(
+        await file.slice(0, 8).arrayBuffer()
+    );
+
+    // JPEG ?쒓렇?덉쿂 ?뺤씤
+    const isJpeg =
+        head[0] === 0xff &&
+        head[1] === 0xd8 &&
+        head[2] === 0xff;
+
+    // PNG ?쒓렇?덉쿂 ?뺤씤
+    const isPng =
+        head[0] === 0x89 &&
+        head[1] === 0x50 &&
+        head[2] === 0x4e &&
+        head[3] === 0x47 &&
+        head[4] === 0x0d &&
+        head[5] === 0x0a &&
+        head[6] === 0x1a &&
+        head[7] === 0x0a;
+
+    if (!isJpeg && !isPng) {
+        return "JPG ?먮뒗 PNG ?대?吏留??ъ슜?????덉뒿?덈떎.";
+    }
+
+    return "";
+};
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\App.css ===
+.counter {
+  font-size: 16px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 2px solid transparent;
+  transition: border-color 0.3s;
+  margin-bottom: 24px;
+
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.hero {
+  position: relative;
+
+  .base,
+  .framework,
+  .vite {
+    inset-inline: 0;
+    margin: 0 auto;
+  }
+
+  .base {
+    width: 170px;
+    position: relative;
+    z-index: 0;
+  }
+
+  .framework,
+  .vite {
+    position: absolute;
+  }
+
+  .framework {
+    z-index: 1;
+    top: 34px;
+    height: 28px;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
+      scale(1.4);
+  }
+
+  .vite {
+    z-index: 0;
+    top: 107px;
+    height: 26px;
+    width: auto;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
+      scale(0.8);
+  }
+}
+
+#center {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  place-content: center;
+  place-items: center;
+  flex-grow: 1;
+
+  @media (max-width: 1024px) {
+    padding: 32px 20px 24px;
+    gap: 18px;
+  }
+}
+
+#next-steps {
+  display: flex;
+  border-top: 1px solid var(--border);
+  text-align: left;
+
+  & > div {
+    flex: 1 1 0;
+    padding: 32px;
+    @media (max-width: 1024px) {
+      padding: 24px 20px;
+    }
+  }
+
+  .icon {
+    margin-bottom: 16px;
+    width: 22px;
+    height: 22px;
+  }
+
+  @media (max-width: 1024px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+#docs {
+  border-right: 1px solid var(--border);
+
+  @media (max-width: 1024px) {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+#next-steps ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  margin: 32px 0 0;
+
+  .logo {
+    height: 18px;
+  }
+
+  a {
+    color: var(--text-h);
+    font-size: 16px;
+    border-radius: 6px;
+    background: var(--social-bg);
+    display: flex;
+    padding: 6px 12px;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: box-shadow 0.3s;
+
+    &:hover {
+      box-shadow: var(--shadow);
+    }
+    .button-icon {
+      height: 18px;
+      width: 18px;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    margin-top: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    li {
+      flex: 1 1 calc(50% - 8px);
+    }
+
+    a {
+      width: 100%;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+  }
+}
+
+#spacer {
+  height: 88px;
+  border-top: 1px solid var(--border);
+  @media (max-width: 1024px) {
+    height: 48px;
+  }
+}
+
+.ticks {
+  position: relative;
+  width: 100%;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -4.5px;
+    border: 5px solid transparent;
+  }
+
+  &::before {
+    left: 0;
+    border-left-color: var(--border);
+  }
+  &::after {
+    right: 0;
+    border-right-color: var(--border);
+  }
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\App.jsx ===
+import { useCallback, useEffect, useState } from "react";
+
+import Login from "./components/Login";
+import Signup from "./components/Signup";
+import Home from "./components/Home";
+import MyPage from "./components/MyPage";
+import MemberList from "./components/MemberList";
+import RoomCreate from "./components/RoomCreate";
+import MapScreen from "./components/MapScreen";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const ROOM_TITLES_KEY = "ccer_room_titles";
+const TEST_SCREEN = "login";
+
+function readRoomTitles() {
+    try {
+        return JSON.parse(localStorage.getItem(ROOM_TITLES_KEY) || "{}");
+    } catch {
+        return {};
+    }
+}
+
+function saveRoomTitle(code, title) {
+    if (!code || !title) return;
+    try {
+        const current = readRoomTitles();
+        current[code] = title;
+        localStorage.setItem(ROOM_TITLES_KEY, JSON.stringify(current));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export default function App() {
+    const [screen, setScreen] = useState(TEST_SCREEN);
+    const [roomInfo, setRoomInfo] = useState(null);
+    const [recentRooms, setRecentRooms] = useState([]);
+
+    const [user, setUser] = useState(null);
+    const [accessToken, setAccessToken] = useState(null);
+
+    const fetchMyRooms = useCallback(async (token) => {
+        if (!token) {
+            setRecentRooms([]);
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/rooms/my`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+            const titles = readRoomTitles();
+            const list = Array.isArray(data)
+                ? data.map((item) => ({
+                    roomId: item.roomId,
+                    roomCode: item.roomCode,
+                    title: item.title || titles[item.roomCode] || `紐⑥엫諛?(${item.roomCode})`,
+                }))
+                : [];
+            setRecentRooms(list);
+        } catch (error) {
+            console.error("??李몄뿬 諛?紐⑸줉 議고쉶 ?ㅽ뙣:", error);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (screen === "home" && accessToken) {
+            fetchMyRooms(accessToken);
+        }
+    }, [screen, accessToken, fetchMyRooms]);
+
+    const handleLoginSuccess = (loginData) => {
+        setUser({
+            email: loginData.email,
+        });
+        setAccessToken(loginData.accessToken);
+        setScreen("home");
+    };
+
+    const handleRoomEnter = (room) => {
+        if (room?.code && room?.title) {
+            saveRoomTitle(room.code, room.title);
+        }
+        setRoomInfo(room);
+        setScreen("map");
+    };
+
+    const handleLogout = () => {
+        setUser(null);
+        setAccessToken(null);
+        setRoomInfo(null);
+        setRecentRooms([]);
+        setScreen("login");
+    };
+
+    switch (screen) {
+        case "login":
+            return (
+                <Login
+                    onLoginSuccess={handleLoginSuccess}
+                    onSignup={() => setScreen("signup")}
+                />
+            );
+
+        case "signup":
+            return (
+                <Signup
+                    onBackToLogin={() => setScreen("login")}
+                />
+            );
+
+        case "home":
+            return (
+                <Home
+                    accessToken={accessToken}
+                    recentRooms={recentRooms}
+                    onEnterRoom={handleRoomEnter}
+                    onMyPage={() => setScreen("mypage")}
+                />
+            );
+
+        case "mypage":
+            return <MyPage onBack={() => setScreen("home")} />;
+
+        case "members":
+            return <MemberList members={[]} />;
+
+        case "room":
+            return (
+                <RoomCreate
+                    onCreateSuccess={handleRoomEnter}
+                    onCancel={() => setScreen("home")}
+                />
+            );
+
+        case "map":
+            return (
+                <MapScreen
+                    roomInfo={roomInfo}
+                    accessToken={accessToken}
+                    onHome={() => setScreen("home")}
+                    onExitRoom={(exitedCode) => {
+                        setRoomInfo(null);
+                        if (exitedCode) {
+                            setRecentRooms((prev) =>
+                                prev.filter((r) => r.roomCode !== exitedCode)
+                            );
+                        }
+                        setScreen("home");
+                        if (accessToken) {
+                            fetchMyRooms(accessToken);
+                        }
+                    }}
+                />
+            );
+
+        default:
+            return (
+                <Login
+                    onLoginSuccess={handleLoginSuccess}
+                />
+            );
+    }
+}
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\index.css ===
+:root {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+  --accent: #aa3bff;
+  --accent-bg: rgba(170, 59, 255, 0.1);
+  --accent-border: rgba(170, 59, 255, 0.5);
+  --social-bg: rgba(244, 243, 236, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 18px/145% var(--sans);
+  letter-spacing: 0.18px;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  @media (max-width: 1024px) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --text-h: #f3f4f6;
+    --bg: #16171d;
+    --border: #2e303a;
+    --code-bg: #1f2028;
+    --accent: #c084fc;
+    --accent-bg: rgba(192, 132, 252, 0.15);
+    --accent-border: rgba(192, 132, 252, 0.5);
+    --social-bg: rgba(47, 48, 58, 0.5);
+    --shadow:
+      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+  }
+
+  #social .button-icon {
+    filter: invert(1) brightness(2);
+  }
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  width: 1126px;
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: center;
+  border-inline: 1px solid var(--border);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+h1 {
+  font-size: 56px;
+  letter-spacing: -1.68px;
+  margin: 32px 0;
+  @media (max-width: 1024px) {
+    font-size: 36px;
+    margin: 20px 0;
+  }
+}
+h2 {
+  font-size: 24px;
+  line-height: 118%;
+  letter-spacing: -0.24px;
+  margin: 0 0 8px;
+  @media (max-width: 1024px) {
+    font-size: 20px;
+  }
+}
+p {
+  margin: 0;
+}
+
+code,
+.counter {
+  font-family: var(--mono);
+  display: inline-flex;
+  border-radius: 4px;
+  color: var(--text-h);
+}
+
+code {
+  font-size: 15px;
+  line-height: 135%;
+  padding: 4px 8px;
+  background: var(--code-bg);
+}
+
+
+=== C:\Cap\JJin\cheongchuloram\frontend\src\main.jsx ===
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.jsx'
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+

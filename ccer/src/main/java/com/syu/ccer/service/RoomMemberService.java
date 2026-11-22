@@ -42,16 +42,8 @@ public class RoomMemberService {
 
     @Transactional(readOnly = true)
     public List<RoomMemberResponse> getMembers(String roomCode, UUID currentUserId) {
-        if (roomCode == null || !roomCode.matches("[0-9]{6}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "방 코드는 6자리 숫자여야 합니다.");
-        }
-
-        Room room;
-        try {
-            room = roomService.findRoom(roomCode);
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 방입니다.");
-        }
+        // findRoom 안에서 코드 형식 검증과 404 처리를 함
+        Room room = roomService.findRoom(roomCode);
 
         Long roomId = room.getId();
         if (!memberRepository.existsByRoomIdAndUserId(roomId, currentUserId)) {
@@ -63,6 +55,9 @@ public class RoomMemberService {
                         .comparing(RoomMember::getJoinedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(RoomMember::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
+
+        // 가장 먼저 참여한 멤버가 방장
+        UUID hostUserId = members.isEmpty() ? null : members.get(0).getUserId();
 
         Map<UUID, RoomDepartureLocation> departureMap = departureRepository.findByRoomId(roomId).stream()
                 .collect(Collectors.toMap(
@@ -76,8 +71,7 @@ public class RoomMemberService {
         );
 
         List<RoomMemberResponse> result = new ArrayList<>();
-        for (int i = 0; i < members.size(); i++) {
-            RoomMember member = members.get(i);
+        for (RoomMember member : members) {
             UUID memberUserId = member.getUserId();
             RoomDepartureLocation dep = departureMap.get(memberUserId);
 
@@ -88,7 +82,7 @@ public class RoomMemberService {
 
             String nickname = displayNameMap.getOrDefault(
                     memberUserId,
-                    "참여자 " + memberUserId.toString().substring(0, 6)
+                    "참여자" + memberUserId.toString().substring(0, 6)
             );
 
             result.add(new RoomMemberResponse(
@@ -99,7 +93,7 @@ public class RoomMemberService {
                     hasOrigin ? dep.getLongitude() : null,
                     hasOrigin,
                     memberUserId.equals(currentUserId),
-                    i == 0
+                    memberUserId.equals(hostUserId)   // 실제 방장 기준
             ));
         }
 
