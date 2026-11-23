@@ -28,8 +28,10 @@ dependencies {
 	implementation 'org.locationtech.jts:jts-core'
 
 	implementation 'nl.martijndwars:web-push:5.1.2'
-	mplementation 'org.apache.httpcomponents:httpasyncclient:4.1.5'
+	implementation 'org.apache.httpcomponents:httpasyncclient:4.1.5'
 	implementation 'org.bouncycastle:bcprov-jdk15on:1.70'
+
+	implementation 'org.bitbucket.b_c:jose4j:0.9.6'
 
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'org.postgresql:postgresql'

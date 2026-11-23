@@ -1,80 +1,61 @@
-package com.syu.ccer.entity;
 
-import jakarta.persistence.*;
-import java.time.OffsetDateTime;
+package com.syu.ccer.service;
+
+import com.syu.ccer.entity.BrowserPushSubscription;
+import com.syu.ccer.repository.BrowserPushSubscriptionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.UUID;
 
-@Entity
-@Table(
-    name = "push_subscriptions",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uq_push_subscriptions_endpoint",
-            columnNames = "endpoint"
-        )
-    }
-)
-public class BrowserPushSubscription {
+@Service
+public class BrowserPushSubscriptionService {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private final BrowserPushSubscriptionRepository repository;
 
-    @Column(name = "user_id", nullable = false)
-    private UUID userId;
-
-    @Column(name = "endpoint", nullable = false, columnDefinition = "TEXT")
-    private String endpoint;
-
-    @Column(name = "p256dh", nullable = false, columnDefinition = "TEXT")
-    private String p256dh;
-
-    @Column(name = "auth", nullable = false, columnDefinition = "TEXT")
-    private String auth;
-
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private OffsetDateTime createdAt;
-
-    protected BrowserPushSubscription() {
+    public BrowserPushSubscriptionService(
+            BrowserPushSubscriptionRepository repository) {
+        this.repository = repository;
     }
 
-    public BrowserPushSubscription(
+    @Transactional
+    public void registerSubscription(
             UUID userId,
             String endpoint,
             String p256dh,
             String auth) {
-        this.userId = userId;
-        this.endpoint = endpoint;
-        this.p256dh = p256dh;
-        this.auth = auth;
+
+        BrowserPushSubscription subscription =
+                repository.findByEndpoint(endpoint).orElse(null);
+
+        if (subscription != null) {
+
+            if (!subscription.getUserId().equals(userId)) {
+                throw new IllegalStateException(
+                        "다른 사용자에게 등록된 브라우저 구독 정보입니다."
+                );
+            }
+
+            subscription.updateKeys(p256dh, auth);
+
+        } else {
+
+            subscription = new BrowserPushSubscription(
+                    userId,
+                    endpoint,
+                    p256dh,
+                    auth
+            );
+        }
+
+        repository.save(subscription);
     }
 
-    public Long getId() {
-        return id;
-    }
+    @Transactional
+    public void removeSubscription(
+            UUID userId,
+            String endpoint) {
 
-    public UUID getUserId() {
-        return userId;
-    }
-
-    public String getEndpoint() {
-        return endpoint;
-    }
-
-    public String getP256dh() {
-        return p256dh;
-    }
-
-    public String getAuth() {
-        return auth;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void updateKeys(String p256dh, String auth) {
-        this.p256dh = p256dh;
-        this.auth = auth;
+        repository.deleteByUserIdAndEndpoint(userId, endpoint);
     }
 }

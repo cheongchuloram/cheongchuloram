@@ -1,4 +1,3 @@
-
 package com.syu.ccer.repository;
 
 import com.syu.ccer.entity.Appointment;
