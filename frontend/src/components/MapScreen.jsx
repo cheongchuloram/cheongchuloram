@@ -1,13 +1,20 @@
+import { useEffect, useState } from "react";
 
-import { useState } from "react";
 import MapView from "./MapView";
 import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
+
+import AppointmentDateTimePicker from "./AppointmentDateTimePicker";
 import { getAddressFromCoords } from "../services/kakaoMapService";
 import { findBalancedMeetingPoints } from "../services/transitMeetingService";
 import { validateSeoulLocation } from "../utils/seoulRange";
 import { resolveDefaultAddressOrigin } from "../services/originService";
 import "./MapScreen.css";
+import {
+    getAppointment,
+    createAppointment,
+    updateAppointment,
+} from "../services/appointmentService";
 
 // 임시 참가자 데이터
 const initialMembers = [
@@ -49,7 +56,173 @@ const initialMembers = [
     },
 ];
 
-export default function MapScreen() {
+export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom }) {
+    const roomId = roomInfo?.roomId;
+
+    const [appointment, setAppointment] = useState(null);
+    // 남은 시간을 계산하기 위한 현재 시각
+    const [now, setNow] = useState(() => Date.now());
+    const [isAppointmentOpen, setIsAppointmentOpen] = useState(false);
+    const [appointmentError, setAppointmentError] = useState("");
+    const [isSavingAppointment, setIsSavingAppointment] = useState(false);
+    const [isLeavingRoom, setIsLeavingRoom] = useState(false);
+
+    // 1. 기존 약속 조회
+    useEffect(() => {
+        if (!roomId || !accessToken) return;
+
+        let cancelled = false;
+
+        async function loadAppointment() {
+            try {
+                const data = await getAppointment(roomId, accessToken);
+
+                if (!cancelled) {
+                    setAppointment(
+                        data?.hasAppointment && data.status === "SCHEDULED"
+                            ? data
+                            : null
+                    );
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setAppointmentError(error.message);
+                }
+            }
+        }
+
+        loadAppointment();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [roomId, accessToken]);
+
+    // 2. 1초마다 현재 시간 갱신
+    useEffect(() => {
+        if (!appointment?.appointmentAt) return;
+
+        const timer = setInterval(() => {
+            setNow(Date.now());
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [appointment?.appointmentAt]);
+
+    // 3. 약속 시간을 밀리초로 변환
+    const appointmentTime = appointment?.appointmentAt
+        ? new Date(appointment.appointmentAt).getTime()
+        : null;
+
+    // 4. 유효한 약속인지 확인
+    const hasValidAppointment =
+        appointment?.status === "SCHEDULED" &&
+        appointmentTime !== null &&
+        Number.isFinite(appointmentTime);
+
+    // 5. 남은 시간 계산
+    const remainingSeconds = hasValidAppointment
+        ? Math.max(0, Math.ceil((appointmentTime - now) / 1000))
+        : 0;
+
+    const remainingDays = Math.floor(remainingSeconds / 86400);
+    const remainingHours = Math.floor((remainingSeconds % 86400) / 3600);
+    const remainingMinutes = Math.floor((remainingSeconds % 3600) / 60);
+    const remainingSecs = remainingSeconds % 60;
+
+    // 6. 한국 시간 기준 날짜 표시
+    const formattedAppointment = hasValidAppointment
+        ? new Intl.DateTimeFormat("ko-KR", {
+            timeZone: "Asia/Seoul",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            weekday: "short",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+        }).format(new Date(appointmentTime))
+        : "";
+
+    const handleSaveAppointment = async (appointmentAt) => {
+        if (!roomId || !accessToken || isSavingAppointment) return;
+
+        setIsSavingAppointment(true);
+        setAppointmentError("");
+
+        try {
+            const result = appointment
+                ? await updateAppointment(roomId, accessToken, appointmentAt)
+                : await createAppointment(roomId, accessToken, appointmentAt);
+
+            setAppointment({
+                hasAppointment: true,
+                appointmentAt: result.appointmentAt,
+                status: result.status,
+            });
+
+            setIsAppointmentOpen(false);
+            alert("약속 일시가 저장되었습니다.");
+        } catch (error) {
+            setAppointmentError(error.message);
+        } finally {
+            setIsSavingAppointment(false);
+        }
+    };
+
+    const handleLeaveRoom = async () => {
+        if (!roomId || !accessToken || isLeavingRoom) return;
+
+        const confirmed = window.confirm(
+            "정말 이 방에서 나가시겠습니까?\n" +
+            "방장이라면 다른 참가자에게 방장 권한이 이전됩니다."
+        );
+
+        if (!confirmed) return;
+
+        setIsLeavingRoom(true);
+
+        try {
+            const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+            const response = await fetch(
+                `${API_URL}/api/rooms/${roomId}/members/me`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                }
+            );
+
+            if (!response.ok) {
+                if (response.status === 409) {
+                    throw new Error(
+                        "혼자 남은 방장은 아직 방을 나갈 수 없습니다."
+                    );
+                }
+
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error("방 나가기 권한을 확인할 수 없습니다.");
+                }
+
+                throw new Error(`방 나가기에 실패했습니다. (${response.status})`);
+            }
+
+            const result = await response.json();
+
+            if (result.left !== true) {
+                throw new Error("방 나가기 결과를 확인할 수 없습니다.");
+            }
+
+            // 서버에서 정상적으로 퇴장한 경우에만 홈으로 이동
+            onLeaveRoom?.();
+        } catch (error) {
+            alert(error.message || "방 나가기 중 오류가 발생했습니다.");
+        } finally {
+            setIsLeavingRoom(false);
+        }
+    };
     // 위치 설정 모달
     const [isLocationOpen, setIsLocationOpen] = useState(false);
 
@@ -60,7 +233,8 @@ export default function MapScreen() {
     const [places, setPlaces] = useState([]);
     const [currentLocation, setCurrentLocation] = useState(null);
     const [selectedPlace, setSelectedPlace] = useState(null);
-
+    // 공평성 알고리즘 추천 결과에서 선택한 약속 장소
+    const [selectedMeetingPoint, setSelectedMeetingPoint] = useState(null);
     // 수정할 참가자
     const [selectedMemberName, setSelectedMemberName] = useState(null);
 
@@ -77,6 +251,7 @@ export default function MapScreen() {
     const resetMeetingPoints = () => {
         setMeetingPoints([]);
         setCalculationError("");
+        setSelectedMeetingPoint(null);
     };
 
     // 참가자별 출발지 변경 버튼
@@ -289,7 +464,13 @@ export default function MapScreen() {
             setIsLoadingDefaultOrigin(false);
         }
     };
+    // 추천 결과 중 하나를 약속 장소로 선택
+    const handleSelectMeetingPoint = (point) => {
+        setSelectedMeetingPoint(point);
 
+        // 기존 지도 이동 기능 유지
+        setSelectedPlace(point);
+    };
     // 대중교통 기반 공평한 중간 지점 계산
     const handleCalculate = async () => {
         if (isCalculating) return;
@@ -314,6 +495,7 @@ export default function MapScreen() {
         setIsCalculating(true);
         setCalculationError("");
         setMeetingPoints([]);
+        setSelectedMeetingPoint(null);
 
         try {
             const results = await findBalancedMeetingPoints(members);
@@ -340,12 +522,22 @@ export default function MapScreen() {
             />
 
             <div className="top-buttons">
-                <button className="btn-home" type="button">
+                <button
+                    className="btn-home"
+                    type="button"
+                    onClick={onGoHome}
+                    disabled={isLeavingRoom}
+                >
                     홈 화면으로
                 </button>
 
-                <button className="btn-exit" type="button">
-                    방 나가기
+                <button
+                    className="btn-exit"
+                    type="button"
+                    onClick={handleLeaveRoom}
+                    disabled={isLeavingRoom}
+                >
+                    {isLeavingRoom ? "나가는 중..." : "방 나가기"}
                 </button>
             </div>
             {/* 마이페이지 기본 주소를 출발지로 적용하는 버튼 */}
@@ -409,16 +601,151 @@ export default function MapScreen() {
                 </button>
             </div>
 
+
+            {/* 약속 일시 설정 드롭다운 */}
+            {roomId && accessToken && (
+                <section className="appointment-panel">
+                    <div className="appointment-panel-header">
+                        <div className="appointment-panel-title">
+                            <span className="appointment-panel-icon">📅</span>
+                            <strong>
+                                {appointment ? "약속 일시 변경" : "약속 일시 설정"}
+                            </strong>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="appointment-panel-toggle"
+                            onClick={() => setIsAppointmentOpen((prev) => !prev)}
+                            aria-expanded={isAppointmentOpen}
+                            aria-label={
+                                isAppointmentOpen
+                                    ? "약속 설정 하기"
+                                    : "약속 설정창 닫기"
+                            }
+                        >
+                <span
+                    className={
+                        isAppointmentOpen
+                            ? "appointment-chevron open"
+                            : "appointment-chevron"
+                    }
+                >
+                    ▼
+                </span>
+                        </button>
+                    </div>
+
+                    {/* 공평성 알고리즘으로 선택한 약속 장소 */}
+                    <div className="appointment-selected-place">
+    <span className="appointment-place-label">
+        📍 선택한 약속 장소
+    </span>
+
+                        {selectedMeetingPoint ? (
+                            <>
+                                <strong className="appointment-place-name">
+                                    {selectedMeetingPoint.stationName}
+                                </strong>
+
+                                <span className="appointment-place-info">
+                평균 이동 시간 {selectedMeetingPoint.averageMinutes}분
+                                    {" · "}
+                                    이동 시간 편차 {selectedMeetingPoint.timeSpreadMinutes}분
+            </span>
+                            </>
+                        ) : (
+                            <span className="appointment-place-empty">
+            왼쪽 추천 결과에서 장소를 선택해 주세요.
+        </span>
+                        )}
+                    </div>
+
+                    {/* 저장된 약속 날짜 및 카운트다운 */}
+                    {hasValidAppointment && (
+                        <div className="appointment-countdown">
+                            <div className="appointment-countdown-heading">
+                                <span>🕒</span>
+                                <strong>다가오는 약속</strong>
+                            </div>
+
+                            <div className="appointment-countdown-date">
+                                {formattedAppointment}
+                            </div>
+
+                            {remainingSeconds > 0 ? (
+                                <>
+                                    <p className="appointment-countdown-label">
+                                        약속까지 남은 시간
+                                    </p>
+
+                                    <div className="appointment-countdown-grid">
+                                        <div className="appointment-time-box">
+                                            <strong>{remainingDays}</strong>
+                                            <span>일</span>
+                                        </div>
+
+                                        <div className="appointment-time-box">
+                                            <strong>{String(remainingHours).padStart(2, "0")}</strong>
+                                            <span>시간</span>
+                                        </div>
+
+                                        <div className="appointment-time-box">
+                                            <strong>{String(remainingMinutes).padStart(2, "0")}</strong>
+                                            <span>분</span>
+                                        </div>
+
+                                        <div className="appointment-time-box">
+                                            <strong>{String(remainingSecs).padStart(2, "0")}</strong>
+                                            <span>초</span>
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <p className="appointment-countdown-finished">
+                                    약속 시간이 되었습니다!
+                                </p>
+                            )}
+                        </div>
+                    )}
+
+                    {isAppointmentOpen && (
+                        <div className="appointment-panel-content">
+                            <p className="appointment-panel-guide">
+                                약속할 날짜와 시간을 선택해 주세요.
+                            </p>
+
+                            <AppointmentDateTimePicker
+                                onConfirm={handleSaveAppointment}
+                            />
+
+                            {isSavingAppointment && (
+                                <p className="appointment-panel-loading">
+                                    약속 일시 저장 중...
+                                </p>
+                            )}
+
+                            {appointmentError && (
+                                <p className="appointment-panel-error" role="alert">
+                                    {appointmentError}
+                                </p>
+                            )}
+                        </div>
+                    )}
+                </section>
+            )}
+
+
             <RoomCard
-                title="민지 생일파티 🎂"
-                code="123135"
+                title={roomInfo?.title || "모임방"}
+                code={roomInfo?.code || "------"}
                 members={members}
                 meetingPoints={meetingPoints}
                 calculationError={calculationError}
                 isCalculating={isCalculating}
                 onChangeLocation={handleChangeLocation}
                 onCalculate={handleCalculate}
-                onSelectMeetingPoint={setSelectedPlace}
+                onSelectMeetingPoint={handleSelectMeetingPoint}
             />
 
             {isLocationOpen && (

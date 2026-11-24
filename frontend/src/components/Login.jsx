@@ -1,10 +1,9 @@
-
 import { useState } from "react";
-import "./Login.css";
+import "./Login.css"
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
-export default function Login({ onLoginSuccess, onSignup }) {
+export default function Login({ onLoginSuccess, onSignup, onFindAccount, }) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
@@ -56,6 +55,7 @@ export default function Login({ onLoginSuccess, onSignup }) {
             onLoginSuccess?.({
                 email: email.trim(),
                 accessToken: data.access_token,
+                expiresIn: data.expires_in,
             });
 
         } catch (err) {
@@ -102,7 +102,15 @@ export default function Login({ onLoginSuccess, onSignup }) {
                             required
                         />
                     </div>
-
+                    <div className="login-recovery-link">
+                        <button
+                            type="button"
+                            onClick={onFindAccount}
+                            disabled={isLoading}
+                        >
+                            아이디 · 비밀번호 찾기
+                        </button>
+                    </div>
                     {error && (
                         <p
                             role="alert"

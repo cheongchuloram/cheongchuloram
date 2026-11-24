@@ -1,5 +1,5 @@
-
 import { useState } from "react";
+import { UserRound, LogOut } from "lucide-react";
 import "./Home.css";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -9,6 +9,7 @@ export default function Home({
                                  recentRooms = [],
                                  onEnterRoom,
                                  onMyPage,
+                                 onLogout,
                              }) {
     const [inviteCode, setInviteCode] = useState("");
     const [roomTitle, setRoomTitle] = useState("");
@@ -36,7 +37,6 @@ export default function Home({
             showError("방 참여에는 로그인이 필요합니다.");
             return;
         }
-
         setLoading(true);
         setMessage("");
 
@@ -86,6 +86,10 @@ export default function Home({
 
     const handleCreate = async () => {
         const title = roomTitle.trim();
+        if (!accessToken) {
+            showError("방을 생성하려면 로그인이 필요합니다.");
+            return;
+        }
 
         if (!title) {
             showError("방 제목을 입력해주세요.");
@@ -103,6 +107,9 @@ export default function Home({
         try {
             const response = await fetch(`${API_URL}/api/rooms`, {
                 method: "POST",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                },
             });
 
             if (!response.ok) {
@@ -116,8 +123,12 @@ export default function Home({
             }
 
             // 현재 백엔드는 방 제목을 저장하지 않음.
-            // 로그인 연동 후 생성자를 room_members에 등록해야 함.
+            if (result.roomId == null) {
+                throw new Error("서버에서 방 ID를 받지 못했습니다.");
+            }
+
             onEnterRoom?.({
+                roomId: result.roomId,
                 code: result.roomCode,
                 title,
                 created: true,
@@ -173,18 +184,30 @@ export default function Home({
 
     return (
         <div className="oj-home">
-            <nav className="oj-home-nav">
-                <button className="oj-home-tab active" type="button">
-                    홈
-                </button>
-                <button
-                    className="oj-home-tab"
-                    type="button"
-                    onClick={onMyPage}
-                >
-                    마이페이지
-                </button>
-            </nav>
+
+            <header className="oj-home-header">
+                <div className="oj-home-actions">
+                    <button
+                        className="oj-home-icon-button"
+                        type="button"
+                        onClick={onMyPage}
+                        aria-label="마이페이지"
+                        title="마이페이지"
+                    >
+                        <UserRound size={22} />
+                    </button>
+
+                    <button
+                        className="oj-home-icon-button"
+                        type="button"
+                        onClick={onLogout}
+                        aria-label="로그아웃"
+                        title="로그아웃"
+                    >
+                        <LogOut size={22} />
+                    </button>
+                </div>
+            </header>
 
             <main className="oj-home-layout">
                 <section className="oj-home-left">

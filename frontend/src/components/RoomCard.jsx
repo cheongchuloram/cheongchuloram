@@ -9,9 +9,11 @@ const PersonIcon = ({ size = 20, color = "#fff" }) => (
 // 출발지 설정 여부: hasOrigin이 있으면 그 값, 없으면 좌표가 있는지로 판단
 const hasOrigin = (m) =>
   typeof m.hasOrigin === "boolean"
-    ? m.hasOrigin
-    : Number.isFinite(m.lat) && Number.isFinite(m.lng);
-
+      ? m.hasOrigin
+      : m.lat != null &&
+      m.lng != null &&
+      Number.isFinite(Number(m.lat)) &&
+      Number.isFinite(Number(m.lng));
 export default function RoomCard({
   title,
   code,

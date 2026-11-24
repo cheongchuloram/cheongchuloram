@@ -188,14 +188,19 @@ export default function MyPage({ onBack }) {
 
   return (
     <div className="mp-page">
-      <nav className="mp-tabs">
-        <button type="button" className="mp-tab" onClick={onBack}>
-          홈
+      <header className="mp-header">
+        <button
+            type="button"
+            className="mp-back-button"
+            onClick={onBack}
+            aria-label="홈 화면으로 돌아가기"
+            title="뒤로 가기"
+        >
+          ←
         </button>
-        <button type="button" className="mp-tab mp-tab--active" aria-current="page">
-          마이페이지
-        </button>
-      </nav>
+
+        <h1 className="mp-header-title">마이페이지</h1>
+      </header>
 
       <div className="mp-body">
         <section className="mp-left">

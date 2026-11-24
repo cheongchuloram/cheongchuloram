@@ -24,6 +24,65 @@ public class AppointmentController {
         this.tokenService = tokenService;
     }
 
+    // 방 참여자 약속 조회
+    @GetMapping
+    public Map<String, Object> getAppointment(
+            @PathVariable Long roomId,
+            @RequestHeader("Authorization") String authorization) {
+
+        UUID userId = tokenService.getUserId(authorization);
+
+        Appointment appointment =
+                appointmentService.getAppointment(roomId, userId);
+
+        // 아직 약속이 설정되지 않은 경우
+        if (appointment == null) {
+            return Map.of(
+                    "hasAppointment", false
+            );
+        }
+
+        return Map.of(
+                "hasAppointment", true,
+                "appointmentAt", appointment.getAppointmentAt(),
+                "status", appointment.getStatus()
+        );
+    }
+
+    // 방장 약속 최초 생성
+    @PostMapping
+    public Map<String, Object> createAppointment(
+            @PathVariable Long roomId,
+            @RequestHeader("Authorization") String authorization,
+            @RequestBody Map<String, String> request) {
+
+        UUID userId = tokenService.getUserId(authorization);
+
+        String dateTime = request.get("appointmentAt");
+
+        if (dateTime == null || dateTime.isBlank()) {
+            throw new IllegalArgumentException(
+                    "약속 일시를 입력해 주세요."
+            );
+        }
+
+        OffsetDateTime appointmentAt =
+                OffsetDateTime.parse(dateTime);
+
+        Appointment appointment =
+                appointmentService.createAppointment(
+                        roomId,
+                        userId,
+                        appointmentAt
+                );
+
+        return Map.of(
+                "message", "약속이 생성되었습니다.",
+                "appointmentAt", appointment.getAppointmentAt(),
+                "status", appointment.getStatus()
+        );
+    }
+
     // 방장 약속 일시 수정
     @PutMapping
     public Map<String, Object> updateAppointment(
