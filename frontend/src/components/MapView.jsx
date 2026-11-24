@@ -2,10 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { loadKakaoMaps } from "../services/kakaoMapService";
 import "./MapView.css";
 
-export default function MapView({ currentLocation, places = [], selectedPlace, members = [], onMapClick }) {
-  const mapRef = useRef(null);
+export default function MapView({
+                                  currentLocation,
+                                  places = [],
+                                  selectedPlace,
+                                  members = [],
+                                  recommendations = [],
+                                  onMapClick
+                                }) {  const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
+  const recommendationMarkersRef = useRef([]);
+  const recommendationInfoWindowsRef = useRef([]);
+  const [mapReady, setMapReady] = useState(false);
   const [error, setError] = useState("");
 
   // 최신 onMapClick 함수를 담아두는 ref (클로저 문제 방지)
@@ -35,6 +44,7 @@ export default function MapView({ currentLocation, places = [], selectedPlace, m
 
         const map = new kakao.maps.Map(mapRef.current, options);
         mapInstanceRef.current = map;
+        setMapReady(true);
 
         // 지도를 클릭하면 항상 최신 ref를 통해 부모의 onMapClick 호출
         kakao.maps.event.addListener(map, 'click', (mouseEvent) => {
@@ -99,7 +109,112 @@ export default function MapView({ currentLocation, places = [], selectedPlace, m
       map.panTo(moveLatLon);
     }
   }, [selectedPlace]);
+  // 4. 추천 결과 지도 마커 및 정보창 표시
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const kakao = window.kakao;
 
+    if (!mapReady || !map || !kakao?.maps) return;
+
+    // 이전 추천 결과 마커 제거
+    recommendationInfoWindowsRef.current.forEach((infoWindow) => {
+      infoWindow.close();
+    });
+
+    recommendationMarkersRef.current.forEach((marker) => {
+      marker.setMap(null);
+    });
+
+    recommendationInfoWindowsRef.current = [];
+    recommendationMarkersRef.current = [];
+
+    const bounds = new kakao.maps.LatLngBounds();
+    let validCount = 0;
+
+    recommendations.forEach((point, index) => {
+      const lat = Number(point.lat ?? point.latitude);
+      const lng = Number(point.lng ?? point.longitude);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const position = new kakao.maps.LatLng(lat, lng);
+
+      const placeName = point.stationName ?? `추천 장소 ${index + 1}`;
+
+      const marker = new kakao.maps.Marker({
+        map,
+        position,
+        title: `추천 장소 ${index + 1}`,
+      });
+
+      // HTML 삽입 없이 안전하게 정보창 내용 구성
+
+      const infoContent = document.createElement("div");
+
+      infoContent.style.padding = "12px 16px";
+      infoContent.style.fontSize = "13px";
+      infoContent.style.lineHeight = "1.7";
+      infoContent.style.minWidth = "180px";
+
+      // 1. 추천 역 이름
+      const stationElement = document.createElement("strong");
+      stationElement.textContent = placeName;
+
+      // 2. 평균 이동 시간
+      const averageElement = document.createElement("div");
+      averageElement.textContent =
+          `평균 이동 시간: ${point.averageMinutes}분`;
+
+      // 3. 이동 시간 편차
+      const spreadElement = document.createElement("div");
+      spreadElement.textContent =
+          `이동 시간 편차: ${point.timeSpreadMinutes}분`;
+
+      // 정보창에 모든 요소 추가
+      infoContent.append(
+          stationElement,
+          averageElement,
+          spreadElement
+      );
+
+      const infoWindow = new kakao.maps.InfoWindow({
+        content: infoContent,
+        removable: true,
+      });
+
+      kakao.maps.event.addListener(marker, "click", () => {
+        recommendationInfoWindowsRef.current.forEach((window) => {
+          window.close();
+        });
+
+        infoWindow.open(map, marker);
+      });
+
+      recommendationMarkersRef.current.push(marker);
+      recommendationInfoWindowsRef.current.push(infoWindow);
+
+      bounds.extend(position);
+      validCount++;
+    });
+
+    // 추천 결과가 있으면 모든 추천 마커가 보이도록 지도 조정
+    if (validCount > 0) {
+      map.setBounds(bounds);
+    }
+
+    return () => {
+      recommendationInfoWindowsRef.current.forEach((infoWindow) => {
+        infoWindow.close();
+      });
+
+      recommendationMarkersRef.current.forEach((marker) => {
+        marker.setMap(null);
+      });
+
+      recommendationInfoWindowsRef.current = [];
+      recommendationMarkersRef.current = [];
+    };
+  }, [recommendations, mapReady]);
   return (
       <>
         <div ref={mapRef} className="map-canvas" />
