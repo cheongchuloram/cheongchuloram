@@ -4,7 +4,7 @@ import "./RoomCreate.css";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
-export default function RoomCreate({ onCreateSuccess, onCancel }) {
+export default function RoomCreate({ accessToken, onCreateSuccess, onCancel }) {
     const [roomTitle, setRoomTitle] = useState("");
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
@@ -27,6 +27,7 @@ export default function RoomCreate({ onCreateSuccess, onCancel }) {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
                 },
             });
 
@@ -43,6 +44,7 @@ export default function RoomCreate({ onCreateSuccess, onCancel }) {
             onCreateSuccess?.({
                 title,
                 code: savedRoom.roomCode,
+                roomId: savedRoom.roomId,
             });
 
         } catch (err) {

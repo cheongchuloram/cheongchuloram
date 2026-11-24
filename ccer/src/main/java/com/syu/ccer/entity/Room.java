@@ -50,6 +50,15 @@ public class Room {
         return hostUserId;
     }
 
+    // 방장 권한 이전
+    public void changeHost(UUID newHostUserId) {
+        if (newHostUserId == null) {
+            throw new IllegalArgumentException("새로운 방장 ID가 필요합니다.");
+        }
+
+        this.hostUserId = newHostUserId;
+    }
+
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }

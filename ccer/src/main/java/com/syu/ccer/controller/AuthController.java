@@ -31,4 +31,25 @@ public class AuthController {
     ) {
         return ResponseEntity.ok(authService.login(request));
     }
+    // 비밀번호 재설정 메일 요청
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<Map<String, String>> requestPasswordReset(
+            @RequestBody Map<String, String> request
+    ) {
+        return ResponseEntity.ok(
+                authService.requestPasswordReset(request.get("email"))
+        );
+    }
+    // 새 비밀번호 변경
+    @PostMapping("/password-reset/confirm")
+    public ResponseEntity<Map<String, String>> confirmPasswordReset(
+            @RequestBody Map<String, String> request
+    ) {
+        return ResponseEntity.ok(
+                authService.confirmPasswordReset(
+                        request.get("recoveryToken"),
+                        request.get("newPassword")
+                )
+        );
+    }
 }

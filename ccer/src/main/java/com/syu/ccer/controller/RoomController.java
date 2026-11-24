@@ -25,15 +25,20 @@ public class RoomController {
 
     // 새로운 방 생성
     @PostMapping
-    public Map<String, String> createRoom(
+    public Map<String, Object> createRoom(
             @RequestHeader("Authorization") String authorization) {
 
         UUID userId = tokenService.getUserId(authorization);
         String code = roomService.createRoom(userId);
 
-        return Map.of("roomCode", code);
-    }
+// 생성된 방의 ID 조회
+        var room = roomService.findRoom(code);
 
+        return Map.of(
+                "roomId", room.getId(),
+                "roomCode", code
+        );
+    }
     // 6자리 코드로 기존 방 조회
     @GetMapping("/{roomCode}")
     public Map<String, Object> findRoom(
@@ -44,6 +49,21 @@ public class RoomController {
         return Map.of(
                 "roomId", room.getId(),
                 "roomCode", room.getRoomCode()
+        );
+    }
+    // 현재 로그인한 사용자의 방 나가기
+    @DeleteMapping("/{roomId}/members/me")
+    public Map<String, Object> leaveRoom(
+            @PathVariable Long roomId,
+            @RequestHeader("Authorization") String authorization) {
+
+        UUID userId = tokenService.getUserId(authorization);
+
+        roomService.leaveRoom(roomId, userId);
+
+        return Map.of(
+                "left", true,
+                "roomId", roomId
         );
     }
 }

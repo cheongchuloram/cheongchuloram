@@ -277,3 +277,58 @@
         padding-top: 0;
     }
 }
+
+/* 마이페이지 상단 헤더 */
+.mp-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 64px;
+    box-sizing: border-box;
+    padding: 12px 24px;
+}
+
+/* 마이페이지 제목 */
+.mp-header-title {
+    margin: 0;
+    color: #333333;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* 홈으로 돌아가기 버튼 */
+.mp-back-button {
+    position: absolute;
+    left: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 42px;
+    height: 42px;
+
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+
+    color: #4a67e8;
+    font-size: 24px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.mp-back-button:hover {
+    background: #f1f4ff;
+}
+
+.mp-back-button:focus-visible {
+    outline: 2px solid #4a67e8;
+    outline-offset: 3px;
+}
