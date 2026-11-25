@@ -1,21 +1,21 @@
 package com.syu.ccer.service;
 
 import com.syu.ccer.entity.Room;
+import com.syu.ccer.entity.RoomMember;
 import com.syu.ccer.repository.RoomMemberRepository;
 import com.syu.ccer.repository.RoomRepository;
 import com.syu.ccer.util.RoomCodeGenerator;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.syu.ccer.entity.RoomMember;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class RoomService {
@@ -27,28 +27,43 @@ public class RoomService {
     public RoomService(
             RoomRepository roomRepository,
             RoomMemberRepository memberRepository,
-            TransactionTemplate transactionTemplate) {
+            TransactionTemplate transactionTemplate
+    ) {
         this.roomRepository = roomRepository;
         this.memberRepository = memberRepository;
         this.transactionTemplate = transactionTemplate;
     }
 
-    // 방 생성 및 방장 등록
+    // 1. 방 생성 및 최초 방장 등록
     public String createRoom(UUID hostUserId) {
+
+        if (hostUserId == null) {
+            throw new IllegalArgumentException(
+                    "방장 사용자 정보가 없습니다."
+            );
+        }
 
         for (int i = 0; i < 10; i++) {
             String code = RoomCodeGenerator.generate();
 
             try {
                 transactionTemplate.executeWithoutResult(status -> {
+
                     Room room = roomRepository.saveAndFlush(
                             new Room(code, hostUserId)
                     );
 
-                    memberRepository.insertIfAbsent(
+                    // 방 생성자를 참여자로 자동 등록
+                    int inserted = memberRepository.insertIfAbsent(
                             room.getId(),
                             hostUserId
                     );
+
+                    if (inserted != 1) {
+                        throw new IllegalStateException(
+                                "최초 방장 참여 등록에 실패했습니다."
+                        );
+                    }
                 });
 
                 return code;
@@ -66,16 +81,17 @@ public class RoomService {
         );
     }
 
-    // 방 조회
+    // 2. 방 코드로 조회
     public Room findRoom(String roomCode) {
         return roomRepository.findByRoomCode(roomCode)
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "존재하지 않는 방 코드입니다."
-                        ));
+                        )
+                );
     }
 
-    // 방장 권한 확인
+    // 3. 방장 권한 확인
     public void validateHost(Long roomId, UUID userId) {
         if (!roomRepository.existsByIdAndHostUserId(roomId, userId)) {
             throw new IllegalStateException(
@@ -84,7 +100,7 @@ public class RoomService {
         }
     }
 
-    // 방 참여자 권한 확인
+    // 4. 방 참여자 권한 확인
     public void validateMember(Long roomId, UUID userId) {
         if (!memberRepository.existsByRoomIdAndUserId(roomId, userId)) {
             throw new ResponseStatusException(
@@ -94,19 +110,17 @@ public class RoomService {
         }
     }
 
-    // 방 나가기 및 방장 권한 자동 위임
+    // 5. 기존 API용 방 나가기 및 방장 자동 위임
     public void leaveRoom(Long roomId, UUID userId) {
 
         transactionTemplate.executeWithoutResult(status -> {
 
-            // 1. 방을 잠금 상태로 조회
             Room room = roomRepository.findByIdForUpdate(roomId)
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
                             "존재하지 않는 방입니다."
                     ));
 
-            // 2. 현재 사용자의 방 참여 여부 확인
             if (!memberRepository.existsByRoomIdAndUserId(roomId, userId)) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
@@ -114,21 +128,17 @@ public class RoomService {
                 );
             }
 
-            // 3. 현재 방 참가자 목록 조회
             List<RoomMember> members =
                     memberRepository.findByRoomIdOrderByJoinedAtAscIdAsc(roomId);
 
             boolean isHost = userId.equals(room.getHostUserId());
 
-            // 4. 방장이 나가는 경우
             if (isHost) {
-
                 RoomMember nextHost = members.stream()
                         .filter(member -> !member.getUserId().equals(userId))
                         .findFirst()
                         .orElse(null);
 
-                // 다른 참가자가 없는 경우는 별도 방 삭제 처리 필요
                 if (nextHost == null) {
                     throw new ResponseStatusException(
                             HttpStatus.CONFLICT,
@@ -136,11 +146,9 @@ public class RoomService {
                     );
                 }
 
-                // 새로운 방장에게 권한 이전
                 room.changeHost(nextHost.getUserId());
             }
 
-            // 5. 현재 사용자 참가 기록 삭제
             long deleted = memberRepository.deleteByRoomIdAndUserId(
                     roomId,
                     userId
@@ -154,6 +162,8 @@ public class RoomService {
             }
         });
     }
+
+    // 6. 로그인 사용자의 참여 방 목록 조회
     public List<Map<String, Object>> getMyRooms(UUID userId) {
 
         List<RoomMember> memberships =
@@ -171,7 +181,7 @@ public class RoomService {
                                 ))
                                 .orElse(null)
                 )
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .toList();
     }
 }

@@ -1,4 +1,5 @@
 
+
 package com.syu.ccer.service;
 
 import com.syu.ccer.dto.RoomDepartureRequest;
@@ -40,7 +41,10 @@ public class RoomDepartureService {
             UUID userId,
             RoomDepartureRequest request
     ) {
+
         Long roomId = getAuthorizedRoomId(roomCode, userId);
+
+        validateRequest(request);
 
         RoomDepartureLocation location = departureRepository
                 .findByRoomIdAndUserId(roomId, userId)
@@ -72,6 +76,7 @@ public class RoomDepartureService {
             String roomCode,
             UUID userId
     ) {
+
         Long roomId = getAuthorizedRoomId(roomCode, userId);
 
         return departureRepository.findByRoomId(roomId)
@@ -86,6 +91,7 @@ public class RoomDepartureService {
             String roomCode,
             UUID userId
     ) {
+
         Long roomId = getAuthorizedRoomId(roomCode, userId);
 
         RoomDepartureLocation location =
@@ -100,6 +106,7 @@ public class RoomDepartureService {
             String roomCode,
             UUID userId
     ) {
+
         Long roomId = getAuthorizedRoomId(roomCode, userId);
 
         RoomDepartureLocation location =
@@ -108,13 +115,63 @@ public class RoomDepartureService {
         departureRepository.delete(location);
     }
 
-    // 5. 방 조회 및 참여 권한 검사
+    // 5. 요청 좌표 검증
+    private void validateRequest(RoomDepartureRequest request) {
+
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "출발 위치 정보가 없습니다."
+            );
+        }
+
+        Double latitude = request.latitude();
+        Double longitude = request.longitude();
+
+        if (latitude == null || longitude == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "출발 위치의 위도와 경도를 입력해주세요."
+            );
+        }
+
+        if (!Double.isFinite(latitude)
+                || latitude < -90.0
+                || latitude > 90.0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "위도는 -90 이상 90 이하의 유효한 숫자여야 합니다."
+            );
+        }
+
+        if (!Double.isFinite(longitude)
+                || longitude < -180.0
+                || longitude > 180.0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "경도는 -180 이상 180 이하의 유효한 숫자여야 합니다."
+            );
+        }
+    }
+
+    // 6. 방 조회 및 참여 권한 검사
     private Long getAuthorizedRoomId(
             String roomCode,
             UUID userId
     ) {
-        if (roomCode == null ||
-                !roomCode.matches("[0-9]{6}")) {
+
+        if (userId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "로그인이 필요합니다."
+            );
+        }
+
+        if (roomCode == null
+                || !roomCode.matches("[0-9]{6}")) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "방 코드는 6자리 숫자여야 합니다."
@@ -125,7 +182,9 @@ public class RoomDepartureService {
 
         try {
             room = roomService.findRoom(roomCode);
+
         } catch (IllegalArgumentException e) {
+
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "존재하지 않는 방입니다."
@@ -150,11 +209,12 @@ public class RoomDepartureService {
         return roomId;
     }
 
-    // 6. 등록된 출발 위치 조회
+    // 7. 등록된 출발 위치 조회
     private RoomDepartureLocation findExisting(
             Long roomId,
             UUID userId
     ) {
+
         return departureRepository
                 .findByRoomIdAndUserId(roomId, userId)
                 .orElseThrow(() -> new ResponseStatusException(
