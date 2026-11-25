@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { UserRound, LogOut } from "lucide-react";
+import { UserRound, LogOut, UsersRound, History } from "lucide-react";
 import "./Home.css";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -7,6 +7,8 @@ const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 export default function Home({
                                  accessToken = null,
                                  recentRooms = [],
+                                 recentRoomsLoading = false,
+                                 recentRoomsError = "",
                                  onEnterRoom,
                                  onMyPage,
                                  onLogout,
@@ -27,6 +29,9 @@ export default function Home({
         setMessage(text);
     };
 
+    // =========================================
+    // 초대 코드로 방 참여
+    // =========================================
     const requestJoin = async (code) => {
         if (!/^\d{6}$/.test(code)) {
             showError("초대 코드는 숫자 6자리여야 합니다.");
@@ -37,6 +42,7 @@ export default function Home({
             showError("방 참여에는 로그인이 필요합니다.");
             return;
         }
+
         setLoading(true);
         setMessage("");
 
@@ -55,12 +61,18 @@ export default function Home({
                 if (response.status === 400) {
                     throw new Error("초대 코드 형식을 확인해주세요.");
                 }
-                if (response.status === 401 || response.status === 403) {
+
+                if (
+                    response.status === 401 ||
+                    response.status === 403
+                ) {
                     throw new Error("로그인 인증이 필요합니다.");
                 }
+
                 if (response.status === 404) {
                     throw new Error("존재하지 않는 방입니다.");
                 }
+
                 throw new Error("방 참여 요청에 실패했습니다.");
             }
 
@@ -82,10 +94,16 @@ export default function Home({
         }
     };
 
-    const handleJoin = () => requestJoin(inviteCode);
+    const handleJoin = () => {
+        requestJoin(inviteCode);
+    };
 
+    // =========================================
+    // 새 방 생성
+    // =========================================
     const handleCreate = async () => {
         const title = roomTitle.trim();
+
         if (!accessToken) {
             showError("방을 생성하려면 로그인이 필요합니다.");
             return;
@@ -105,12 +123,15 @@ export default function Home({
         setMessage("");
 
         try {
-            const response = await fetch(`${API_URL}/api/rooms`, {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${accessToken}`,
-                },
-            });
+            const response = await fetch(
+                `${API_URL}/api/rooms`,
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                }
+            );
 
             if (!response.ok) {
                 throw new Error("방 생성에 실패했습니다.");
@@ -122,11 +143,13 @@ export default function Home({
                 throw new Error("방 코드를 확인할 수 없습니다.");
             }
 
-            // 현재 백엔드는 방 제목을 저장하지 않음.
             if (result.roomId == null) {
-                throw new Error("서버에서 방 ID를 받지 못했습니다.");
+                throw new Error(
+                    "서버에서 방 ID를 받지 못했습니다."
+                );
             }
 
+            // 현재 백엔드는 방 제목을 저장하지 않음
             onEnterRoom?.({
                 roomId: result.roomId,
                 code: result.roomCode,
@@ -134,7 +157,10 @@ export default function Home({
                 created: true,
             });
 
-            showInfo(`방이 생성되었습니다. 초대 코드: ${result.roomCode}`);
+            showInfo(
+                `방이 생성되었습니다. 초대 코드: ${result.roomCode}`
+            );
+
             setRoomTitle("");
         } catch (error) {
             showError(error.message || "오류가 발생했습니다.");
@@ -143,16 +169,23 @@ export default function Home({
         }
     };
 
+    // =========================================
+    // 초대 코드 입력
+    // =========================================
     const handleCodeChange = (index, value) => {
         const digit = value.replace(/\D/g, "").slice(-1);
+
         const chars = inviteCode.padEnd(6, " ").split("");
 
         chars[index] = digit || " ";
+
         setInviteCode(chars.join("").trimEnd());
         setMessage("");
 
         if (digit && index < 5) {
-            document.getElementById(`oj-code-${index + 1}`)?.focus();
+            document
+                .getElementById(`oj-code-${index + 1}`)
+                ?.focus();
         }
     };
 
@@ -162,8 +195,20 @@ export default function Home({
 
             if (!chars[index]?.trim() && index > 0) {
                 chars[index - 1] = " ";
+
                 setInviteCode(chars.join("").trimEnd());
-                document.getElementById(`oj-code-${index - 1}`)?.focus();
+
+                document
+                    .getElementById(`oj-code-${index - 1}`)
+                    ?.focus();
+            }
+        }
+
+        if (event.key === "Enter") {
+            event.preventDefault();
+
+            if (/^\d{6}$/.test(inviteCode) && !loading) {
+                handleJoin();
             }
         }
     };
@@ -177,15 +222,27 @@ export default function Home({
             .slice(0, 6);
 
         setInviteCode(pasted);
-        document.getElementById(
-            `oj-code-${Math.min(pasted.length, 5)}`
-        )?.focus();
+        setMessage("");
+
+        document
+            .getElementById(
+                `oj-code-${Math.min(pasted.length, 5)}`
+            )
+            ?.focus();
     };
 
+    // =========================================
+    // 홈 화면 UI
+    // =========================================
     return (
         <div className="oj-home">
-
+            {/* 상단 헤더 */}
             <header className="oj-home-header">
+                <div className="oj-home-brand">
+                    <h1>오작교</h1>
+                    <p>우리 모두의 공평한 만남을 위해</p>
+                </div>
+
                 <div className="oj-home-actions">
                     <button
                         className="oj-home-icon-button"
@@ -209,52 +266,80 @@ export default function Home({
                 </div>
             </header>
 
+            {/* 메인 콘텐츠 */}
             <main className="oj-home-layout">
+                {/* 왼쪽: 방 참여 및 생성 */}
                 <section className="oj-home-left">
-                    <h2>모임방 참여하기</h2>
-
+                    {/* 모임방 참여 */}
                     <div className="oj-home-join">
-                        <label>초대 코드가 있으신가요?</label>
+                        <div className="oj-home-section-title">
+                            <h2>모임방 참여하기</h2>
+                            <p>
+                                초대 코드가 있으신가요?
+                            </p>
+                        </div>
 
                         <div className="oj-code-inputs">
-                            {Array.from({ length: 6 }).map((_, index) => (
-                                <input
-                                    key={index}
-                                    id={`oj-code-${index}`}
-                                    type="text"
-                                    inputMode="numeric"
-                                    maxLength={1}
-                                    value={inviteCode[index]?.trim() || ""}
-                                    onChange={(event) =>
-                                        handleCodeChange(index, event.target.value)
-                                    }
-                                    onKeyDown={(event) =>
-                                        handleCodeKeyDown(index, event)
-                                    }
-                                    onPaste={handleCodePaste}
-                                    aria-label={`초대 코드 ${index + 1}번째 숫자`}
-                                    disabled={loading}
-                                />
-                            ))}
+                            {Array.from({ length: 6 }).map(
+                                (_, index) => (
+                                    <input
+                                        key={index}
+                                        id={`oj-code-${index}`}
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={1}
+                                        value={
+                                            inviteCode[index]?.trim() || ""
+                                        }
+                                        onChange={(event) =>
+                                            handleCodeChange(
+                                                index,
+                                                event.target.value
+                                            )
+                                        }
+                                        onKeyDown={(event) =>
+                                            handleCodeKeyDown(
+                                                index,
+                                                event
+                                            )
+                                        }
+                                        onPaste={handleCodePaste}
+                                        aria-label={`초대 코드 ${index + 1}번째 숫자`}
+                                        disabled={loading}
+                                    />
+                                )
+                            )}
                         </div>
 
                         <button
+                            type="button"
                             className="oj-home-primary"
                             onClick={handleJoin}
-                            disabled={loading || inviteCode.length !== 6}
-                            type="button"
+                            disabled={
+                                loading ||
+                                !/^\d{6}$/.test(inviteCode)
+                            }
                         >
-                            {loading ? "처리 중..." : "코드로 입장하기"}
+                            {loading
+                                ? "처리 중..."
+                                : "코드로 입장하기"}
                         </button>
                     </div>
 
+                    {/* 구분선 */}
                     <div className="oj-home-separator" />
 
+                    {/* 새 방 만들기 */}
                     <section className="oj-home-create">
-                        <h2>새 방 만들기</h2>
+                        <div className="oj-home-section-title">
+                            <h2>새 방 만들기</h2>
+                        </div>
 
                         <label htmlFor="oj-room-title">
-                            방 제목 <span className="oj-required">*</span>
+                            방 제목{" "}
+                            <span className="oj-required">
+                                *
+                            </span>
                         </label>
 
                         <input
@@ -265,21 +350,36 @@ export default function Home({
                                 setRoomTitle(event.target.value);
                                 setMessage("");
                             }}
-                            placeholder="type here..."
+                            onKeyDown={(event) => {
+                                if (
+                                    event.key === "Enter" &&
+                                    roomTitle.trim() &&
+                                    !loading
+                                ) {
+                                    handleCreate();
+                                }
+                            }}
+                            placeholder="모임 이름을 입력해주세요"
                             maxLength={50}
                             disabled={loading}
                         />
 
                         <button
+                            type="button"
                             className="oj-home-primary"
                             onClick={handleCreate}
-                            disabled={loading || !roomTitle.trim()}
-                            type="button"
+                            disabled={
+                                loading ||
+                                !roomTitle.trim()
+                            }
                         >
-                            새로운 모임 생성하기
+                            {loading
+                                ? "처리 중..."
+                                : "새로운 모임 생성하기"}
                         </button>
                     </section>
 
+                    {/* 성공 / 오류 메시지 */}
                     {message && (
                         <p
                             className={`oj-home-message ${messageType}`}
@@ -290,38 +390,61 @@ export default function Home({
                     )}
                 </section>
 
+                {/* 오른쪽: 이전 방 참여 이력 */}
                 <section className="oj-home-right">
-                    <h2>이전 방 참여하기</h2>
-
+                    <div className="oj-home-recent-header">
+                        <h2>이전 방 참여 이력</h2>
+                        <History
+                            size={22}
+                            className="oj-history-icon"
+                        />
+                    </div>
                     <div className="oj-recent-list">
-                        {recentRooms.length === 0 ? (
+                        {recentRoomsLoading ? (
                             <div className="oj-recent-empty">
+                                <p>참여한 모임방을 불러오는 중입니다...</p>
+                            </div>
+                        ) : recentRoomsError ? (
+                            <div className="oj-recent-empty">
+                                <p>참여 이력을 불러오지 못했습니다.</p>
+                                <span role="alert">{recentRoomsError}</span>
+                            </div>
+                        ) : recentRooms.length === 0 ? (
+                            <div className="oj-recent-empty">
+                                <div className="oj-recent-empty-icon">
+                                    <UsersRound size={32} />
+                                </div>
+
                                 <p>아직 참여한 모임방이 없습니다.</p>
                                 <span>
-                  로그인 및 최근 참여 방 조회 API 연동 후
-                  이곳에 목록이 표시됩니다.
-                </span>
+                모임에 참여하면 이곳에
+                <br />
+                목록이 표시됩니다.
+            </span>
                             </div>
                         ) : (
                             recentRooms.map((room) => (
                                 <article
                                     className="oj-recent-card"
-                                    key={room.roomId ?? room.roomCode}
+                                    key={room.roomId}
                                 >
                                     <div className="oj-recent-details">
                                         <strong>
-                                            {room.title || "이름 없는 모임"}
+                                            {room.title || `모임방 #${room.roomId}`}
                                         </strong>
-                                        <span>참여코드: {room.roomCode}</span>
+
+                                        <span>
+                        참여코드: {room.roomCode}
+                    </span>
                                     </div>
 
                                     <button
-                                        className="oj-home-primary"
                                         type="button"
+                                        className="oj-home-primary"
                                         onClick={() => requestJoin(room.roomCode)}
                                         disabled={loading}
                                     >
-                                        입장하기
+                                        다시 입장하기
                                     </button>
                                 </article>
                             ))

@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.syu.ccer.entity.RoomMember;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class RoomService {
@@ -152,5 +153,25 @@ public class RoomService {
                 );
             }
         });
+    }
+    public List<Map<String, Object>> getMyRooms(UUID userId) {
+
+        List<RoomMember> memberships =
+                memberRepository.findByUserIdOrderByJoinedAtDescIdDesc(
+                        userId
+                );
+
+        return memberships.stream()
+                .map(member ->
+                        roomRepository.findById(member.getRoomId())
+                                .map(room -> Map.<String, Object>of(
+                                        "roomId", room.getId(),
+                                        "roomCode", room.getRoomCode(),
+                                        "title", "모임방 #" + room.getId()
+                                ))
+                                .orElse(null)
+                )
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 }

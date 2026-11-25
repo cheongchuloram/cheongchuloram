@@ -27,6 +27,12 @@ public interface RoomMemberRepository
             Long roomId
     );
 
+    // 로그인한 사용자의 참여 방 목록 조회
+    // 최근 참여한 방부터 정렬
+    List<RoomMember> findByUserIdOrderByJoinedAtDescIdDesc(
+            UUID userId
+    );
+
     // 특정 사용자를 방에서 탈퇴 처리
     long deleteByRoomIdAndUserId(
             Long roomId, UUID userId

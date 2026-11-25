@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/rooms")
@@ -38,6 +39,14 @@ public class RoomController {
                 "roomId", room.getId(),
                 "roomCode", code
         );
+    }
+    @GetMapping("/my")
+    public List<Map<String, Object>> getMyRooms(
+            @RequestHeader("Authorization") String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+
+        return roomService.getMyRooms(userId);
     }
     // 6자리 코드로 기존 방 조회
     @GetMapping("/{roomCode}")
