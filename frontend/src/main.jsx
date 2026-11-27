@@ -8,3 +8,10 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 )
+
+// 개발 모드에서 검색 속도 측정 (콘솔에서 await ccerSearchBench())
+if (import.meta.env.DEV) {
+  import('./utils/searchBenchmark.js').then(({ runSearchBenchmark }) => {
+    window.ccerSearchBench = runSearchBenchmark
+  })
+}
