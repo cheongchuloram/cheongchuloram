@@ -10,7 +10,7 @@ import {
   getMyServerProfile,
   updateMyServerProfile,
 } from "../services/profileService";
-import { uploadProfileImage } from "../services/profileImageService";
+import { uploadProfileImage, saveProfileAvatar, DEFAULT_AVATARS } from "../services/profileImageService";
 import "./MyPage.css";
 
 // 지도 초기 중심(표시용). 기본 주소로 저장되는 값이 아니다.
@@ -102,6 +102,8 @@ export default function MyPage({ onBack, accessToken }) {
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [selectedImage, setSelectedImage] = useState(null);
+  const [savedAvatar, setSavedAvatar] = useState(null);
+  const [selectedAvatar, setSelectedAvatar] = useState(null);
   const [profileImageUrl, setProfileImageUrl] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageMessage, setImageMessage] = useState("");
@@ -140,6 +142,7 @@ export default function MyPage({ onBack, accessToken }) {
       event.target.value = "";
       return;
     }
+    setSelectedAvatar(null);
     setSelectedImage(file);
     changeImageUrl(URL.createObjectURL(file));
   };
@@ -151,11 +154,45 @@ export default function MyPage({ onBack, accessToken }) {
     setImageError("");
     try {
       await uploadProfileImage(selectedImage, accessToken);
+      setSavedAvatar(null);
+      setSelectedAvatar(null);
       setSelectedImage(null);
       if (imageInputRef.current) imageInputRef.current.value = "";
       setImageMessage("프로필 사진이 저장되었습니다.");
     } catch (err) {
       setImageError(err.message || "사진 업로드에 실패했습니다.");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  // 기존 사진 업로드 기능을 유지하면서 기본 아바타도 선택 가능
+  const handleSelectAvatar = (emoji) => {
+    if (uploadingImage) return;
+    setImageError("");
+    setImageMessage("");
+    setSelectedImage(null);
+    if (imageInputRef.current) imageInputRef.current.value = "";
+    changeImageUrl(null);
+    setSelectedAvatar(emoji);
+  };
+
+  const handleSaveAvatar = async () => {
+    if (!selectedAvatar || uploadingImage) return;
+    setUploadingImage(true);
+    setImageError("");
+    setImageMessage("");
+    try {
+      const result = await saveProfileAvatar(selectedAvatar, accessToken);
+      const persistedAvatar = result.profileImagePath?.startsWith("avatar:")
+          ? result.profileImagePath.slice("avatar:".length)
+          : selectedAvatar;
+      setSavedAvatar(persistedAvatar);
+      setSelectedAvatar(null);
+      changeImageUrl(null);
+      setImageMessage("아바타가 저장되었습니다.");
+    } catch (err) {
+      setImageError(err.message || "아바타 저장에 실패했습니다.");
     } finally {
       setUploadingImage(false);
     }
@@ -207,7 +244,14 @@ export default function MyPage({ onBack, accessToken }) {
 
         setName(serverProfile.name || "");
         setNickname(serverProfile.nickname || "");
-        if (serverProfile.profileImagePath) {
+        if (serverProfile.profileImagePath?.startsWith("avatar:")) {
+          const emoji = serverProfile.profileImagePath.slice("avatar:".length);
+          if (DEFAULT_AVATARS.includes(emoji)) {
+            setSavedAvatar(emoji);
+            changeImageUrl(null);
+          }
+        } else if (serverProfile.profileImagePath) {
+          setSavedAvatar(null);
           try {
             const imageUrl = await fetchOwnProfileImage(
                 serverProfile.profileImagePath, serverProfile.userId, accessToken
@@ -378,7 +422,11 @@ export default function MyPage({ onBack, accessToken }) {
         <div className="mp-body">
           <section className="mp-left">
             <div className="mp-avatar">
-              {profileImageUrl || profile.profileImageUrl ? (
+              {!selectedImage && (selectedAvatar || savedAvatar) ? (
+                  <span role="img" aria-label="선택한 프로필 아바타" style={{ fontSize: 44, lineHeight: 1 }}>
+                  {selectedAvatar || savedAvatar}
+                </span>
+              ) : profileImageUrl || (!selectedAvatar && !savedAvatar && profile.profileImageUrl) ? (
                   <img
                       src={profileImageUrl || profile.profileImageUrl}
                       alt="프로필"
@@ -412,6 +460,41 @@ export default function MyPage({ onBack, accessToken }) {
                   style={{ ...photoButtonStyle, cursor: selectedImage && !uploadingImage ? "pointer" : "not-allowed", opacity: !selectedImage || uploadingImage ? 0.55 : 1 }}
               >
                 {uploadingImage ? "업로드 중..." : "사진 저장"}
+              </button>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <p className="mp-label" style={{ marginBottom: 8 }}>기본 아바타 선택</p>
+              <div role="group" aria-label="기본 프로필 아바타 선택" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                {DEFAULT_AVATARS.map((emoji) => {
+                  const selected = (!selectedImage && (selectedAvatar || savedAvatar)) === emoji;
+                  return (
+                      <button
+                          key={emoji}
+                          type="button"
+                          aria-label={`${emoji} 아바타 선택`}
+                          aria-pressed={selected}
+                          disabled={uploadingImage}
+                          onClick={() => handleSelectAvatar(emoji)}
+                          style={{
+                            width: 42, height: 42, borderRadius: 10,
+                            border: selected ? "2px solid #4f46e5" : "1px solid #d1d5db",
+                            background: selected ? "#eef2ff" : "#fff",
+                            fontSize: 24, cursor: uploadingImage ? "not-allowed" : "pointer",
+                            display: "inline-flex", alignItems: "center", justifyContent: "center",
+                          }}
+                      >
+                        {emoji}
+                      </button>
+                  );
+                })}
+              </div>
+              <button
+                  type="button"
+                  disabled={!selectedAvatar || uploadingImage}
+                  onClick={handleSaveAvatar}
+                  style={{ ...photoButtonStyle, cursor: selectedAvatar && !uploadingImage ? "pointer" : "not-allowed", opacity: !selectedAvatar || uploadingImage ? 0.55 : 1 }}
+              >
+                {uploadingImage && selectedAvatar ? "저장 중..." : "아바타 저장"}
               </button>
             </div>
             {selectedImage && <p style={{ fontSize: 12, margin: "0 0 8px" }}>선택된 파일: {selectedImage.name}</p>}

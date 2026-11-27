@@ -74,22 +74,26 @@ public class UserProfileController {
     }
 
     // 프로필 사진 경로 저장
+    // 프로필 사진 경로 저장
     @PatchMapping("/image")
     public ResponseEntity<UserProfileService.ProfileResponse> updateProfileImage(
             @RequestHeader("Authorization") String authorization,
             @RequestBody UpdateProfileImageRequest request
     ) {
-        System.out.println("[PROFILE IMAGE] PATCH 요청 도착");
+        System.out.println("[PROFILE IMAGE] 1. PATCH 요청 도착");
 
         UUID userId = tokenService.getUserId(authorization);
 
-        System.out.println("[PROFILE IMAGE] 사용자 인증 성공");
+        System.out.println("[PROFILE IMAGE] 2. 사용자 인증 성공");
 
-        return ResponseEntity.ok(
+        UserProfileService.ProfileResponse result =
                 profileService.updateMyProfileImage(
                         userId,
                         request.profileImagePath()
-                )
-        );
+                );
+
+        System.out.println("[PROFILE IMAGE] 3. DB 저장 성공");
+
+        return ResponseEntity.ok(result);
     }
 }

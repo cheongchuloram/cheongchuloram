@@ -34,18 +34,8 @@ function getMemberDisplayName(member) {
     }`;
 }
 
-// 프로필 사진이 실제 표시 가능한 URL인지 확인
 function getProfileImageUrl(member) {
-    const path = member.profileImagePath;
-
-    if (
-        typeof path === "string" &&
-        /^https:\/\//i.test(path)
-    ) {
-        return path;
-    }
-
-    return null;
+    return member.profileImageUrl || null;
 }
 
 export default function RoomCard({
@@ -98,7 +88,15 @@ export default function RoomCard({
                                     className="rc-avatar"
                                     style={{ background: m.color }}
                                 >
-                                    {imageUrl ? (
+                                    {m.profileImagePath?.startsWith("avatar:") ? (
+                                        <span
+                                            style={{ fontSize: "26px", lineHeight: 1 }}
+                                            role="img"
+                                            aria-label={`${m.name} 아바타`}
+                                        >
+                                         {m.profileImagePath.slice("avatar:".length)}
+                                        </span>
+                                    ) : imageUrl ? (
                                         <img
                                             src={imageUrl}
                                             alt={`${m.name} 프로필`}

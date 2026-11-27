@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-
+import { fetchProfileImageBlob } from "../services/profileImageService";
 import MapView from "./MapView";
 import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
@@ -200,6 +200,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     const [membersLoading, setMembersLoading] = useState(true);
     const [membersError, setMembersError] = useState("");
     const [isSavingDeparture, setIsSavingDeparture] = useState(false);
+    const [profileImageUrls, setProfileImageUrls] = useState({});
 
     // 실제 모임방 참여자와 출발지를 DB에서 조회
     useEffect(() => {
@@ -266,6 +267,71 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
         };
     }, [roomId, accessToken]);
 
+    // 참여자의 사진 경로가 변경되었을 때만 다시 조회
+    const profileImagePathsKey = members
+        .map((member) =>
+            `${member.userId}:${member.profileImagePath || ""}`
+        )
+        .join("|");
+
+    useEffect(() => {
+        let cancelled = false;
+        const createdUrls = [];
+
+        const imageMembers = members.filter(
+            (member) =>
+                member.userId &&
+                member.profileImagePath
+        );
+
+        // 사진이 없는 회원은 기본 아바타 사용
+        if (!accessToken || imageMembers.length === 0) {
+            setProfileImageUrls({});
+            return;
+        }
+
+        async function loadProfileImages() {
+            const results = await Promise.all(
+                imageMembers.map(async (member) => {
+                    try {
+                        const blob = await fetchProfileImageBlob(
+                            member.profileImagePath,
+                            accessToken
+                        );
+
+                        if (!blob) return null;
+
+                        const imageUrl = URL.createObjectURL(blob);
+                        createdUrls.push(imageUrl);
+
+                        return [member.userId, imageUrl];
+                    } catch (error) {
+                        console.error(
+                            "참여자 프로필 사진 조회 실패:",
+                            member.userId,
+                            error
+                        );
+                        return null;
+                    }
+                })
+            );
+
+            if (cancelled) return;
+
+            setProfileImageUrls(
+                Object.fromEntries(results.filter(Boolean))
+            );
+        }
+
+        loadProfileImages();
+
+        return () => {
+            cancelled = true;
+
+            // 이전 사진 URL 메모리 정리
+            createdUrls.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [profileImagePathsKey, accessToken]);
 
     // 지도 관련 상태
     const [places, setPlaces] = useState([]);
@@ -824,7 +890,10 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
             <RoomCard
                 title={roomInfo?.title || "모임방"}
                 code={roomInfo?.code || "------"}
-                members={members}
+                members={members.map((member) => ({
+                    ...member,
+                    profileImageUrl: profileImageUrls[member.userId] || null,
+                }))}
                 meetingPoints={meetingPoints}
                 calculationError={calculationError}
                 isCalculating={isCalculating}

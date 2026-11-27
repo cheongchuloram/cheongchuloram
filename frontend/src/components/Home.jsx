@@ -29,10 +29,7 @@ export default function Home({
         setMessage(text);
     };
 
-    // =========================================
-    // 초대 코드로 방 참여
-    // =========================================
-    const requestJoin = async (code) => {
+    const requestJoin = async (code, roomTitle = null) => {
         if (!/^\d{6}$/.test(code)) {
             showError("초대 코드는 숫자 6자리여야 합니다.");
             return;
@@ -86,6 +83,7 @@ export default function Home({
                 roomId: result.roomId,
                 code: result.roomCode,
                 newlyJoined: result.newlyJoined,
+                title: roomTitle || result.title || null,
             });
         } catch (error) {
             showError(error.message || "오류가 발생했습니다.");
@@ -442,7 +440,7 @@ export default function Home({
                                     <button
                                         type="button"
                                         className="oj-home-primary"
-                                        onClick={() => requestJoin(room.roomCode)}
+                                        onClick={() => requestJoin(room.roomCode, room.title)}
                                         disabled={loading}
                                     >
                                         다시 입장하기
