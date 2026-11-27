@@ -23,10 +23,7 @@ export function isInSeoulBounds(lat, lng) {
   );
 }
 
-/**
- * 출발지 후보가 서울인지 검증
- * 반환: { ok: true } | { ok: false, reason, message }
- */
+// 서울 안인지 확인 (좌표 범위 + 주소)
 export async function validateSeoulLocation({ lat, lng, address }) {
   const nLat = Number(lat);
   const nLng = Number(lng);
@@ -35,18 +32,18 @@ export async function validateSeoulLocation({ lat, lng, address }) {
     return { ok: false, reason: "invalid", message: INVALID_LOCATION_MESSAGE };
   }
 
-  // 1단계: 좌표 범위
+  // 좌표 범위 체크
   if (!isInSeoulBounds(nLat, nLng)) {
     return { ok: false, reason: "out_of_seoul", message: OUT_OF_SEOUL_MESSAGE };
   }
 
-  // 2단계: 주소가 서울로 시작하는지
+  // 주소가 서울로 시작하는지
   let text = address;
   if (!text) {
     try {
       text = await getAddressFromCoords(nLat, nLng);
     } catch {
-      // 주소 조회 실패 시에는 1단계 결과만으로 통과
+      // 주소 조회 실패하면 좌표 체크만으로 통과
       return { ok: true, verified: false };
     }
   }

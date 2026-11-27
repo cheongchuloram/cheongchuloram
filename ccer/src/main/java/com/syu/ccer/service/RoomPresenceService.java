@@ -8,9 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 방별 접속 참여자 상태를 메모리로 관리한다. (DB 미사용, 서버 재시작 시 초기화)
- */
+// 방별 접속자 관리 (메모리 저장이라 서버 재시작하면 초기화됨)
 @Service
 public class RoomPresenceService {
 
@@ -18,7 +16,7 @@ public class RoomPresenceService {
             "#f4a6a6", "#f6c9a0", "#f7e27a", "#b5e08a", "#7fdce3", "#c4b5fd"
     };
 
-    // 서울 대략 범위 (프론트 utils/seoulRange.js와 같은 값)
+    // 서울 범위 (프론트 seoulRange.js랑 같은 값)
     private static final double MIN_LAT = 37.413;
     private static final double MAX_LAT = 37.715;
     private static final double MIN_LNG = 126.734;
@@ -42,7 +40,7 @@ public class RoomPresenceService {
         }
     }
 
-    // roomId -> (userId -> Member), 들어온 순서 유지
+    // roomId별 참여자 (입장 순서 유지)
     private final Map<String, Map<String, Member>> rooms = new HashMap<>();
 
     public synchronized void join(String roomId, String userId, String nickname) {
@@ -57,7 +55,7 @@ public class RoomPresenceService {
         member.connections++;
     }
 
-    /** 연결 하나가 끊겼을 때 호출한다. 남은 연결이 없으면 참여자를 제거한다. */
+    // 연결 끊길 때 호출, 남은 연결 없으면 제거
     public synchronized void leave(String roomId, String userId) {
         Map<String, Member> members = rooms.get(roomId);
         if (members == null) {
@@ -69,7 +67,7 @@ public class RoomPresenceService {
         }
         member.connections--;
         if (member.connections > 0) {
-            return; // 같은 사용자의 다른 탭/재연결이 남아 있음
+            return; // 다른 탭 연결이 남아 있음
         }
         members.remove(userId);
         if (members.isEmpty()) {
@@ -77,7 +75,7 @@ public class RoomPresenceService {
             return;
         }
         if (member.host) {
-            members.values().iterator().next().host = true; // 가장 먼저 들어온 사람에게 임시 위임
+            members.values().iterator().next().host = true; // 먼저 들어온 사람이 방장
         }
     }
 

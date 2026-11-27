@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-// 지도 초기 중심 표시용. 참여자 출발지로 사용하지 말 것.
+// 지도 처음 위치 잡는 용도 (출발지로는 안 씀)
 export const DEFAULT_LOCATION = { lat: 37.5665, lng: 126.978 };
 
 const ERROR_MESSAGES = {

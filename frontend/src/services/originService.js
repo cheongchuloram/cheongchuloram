@@ -2,11 +2,7 @@ import { getMyProfile } from "./profileService";
 import { searchPlacesByKeyword } from "./kakaoMapService";
 import { validateSeoulLocation } from "../utils/seoulRange";
 
-/**
- * 마이페이지에 저장된 기본 주소를 출발지로 변환한다.
- * 반환: { ok: true, origin: { lat, lng, address, source } }
- *     | { ok: false, reason, message }
- */
+// 마이페이지 기본 주소를 출발지로 변환
 export async function resolveDefaultAddressOrigin() {
   const profile = await getMyProfile();
   const saved = profile.defaultAddress;
@@ -21,7 +17,7 @@ export async function resolveDefaultAddressOrigin() {
 
   let { address, lat, lng } = saved;
 
-  // 가입 때 문자열로만 저장된 주소는 좌표가 없어서 검색으로 좌표를 구한다
+  // 주소만 있고 좌표가 없으면 검색해서 좌표 구함
   if (lat == null || lng == null) {
     try {
       const places = await searchPlacesByKeyword(address);

@@ -1,5 +1,5 @@
 // TODO: 백엔드 GET /api/v1/rooms/{roomId}/members 확정 시 fetch로 교체
-// 응답 한 건의 형태 (2.3.7 WebSocket 동기화에서도 동일하게 사용할 예정):
+// 응답 형식
 // { userId, nickname, color, address, lat, lng, isHost, me, hasOrigin }
 
 export async function getRoomMembers() {

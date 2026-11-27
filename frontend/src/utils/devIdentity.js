@@ -1,4 +1,4 @@
-// TODO: 로그인(2.2.4) 연동 후 로그인 사용자 정보로 교체
+// TODO: 로그인 붙으면 실제 사용자 정보로 바꾸기
 const KEY = "ccer_dev_user";
 
 export function getDevUser() {

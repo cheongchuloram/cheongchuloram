@@ -1,6 +1,6 @@
 import "./MemberList.css";
 
-// 출발지 설정 여부: hasOrigin이 있으면 그 값, 없으면 좌표가 있는지로 판단
+// hasOrigin 없으면 좌표 있는지로 판단
 function hasOrigin(m) {
   if (typeof m.hasOrigin === "boolean") return m.hasOrigin;
   return Number.isFinite(m.lat) && Number.isFinite(m.lng);

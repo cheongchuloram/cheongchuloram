@@ -27,7 +27,7 @@ public class RoomWebSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(RoomWebSocketHandler.class);
     private static final Pattern ID_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
 
-    /** 클라이언트가 보내는 메시지: PING | ORIGIN_UPDATE | LEAVE */
+    // type: PING, ORIGIN_UPDATE, LEAVE
     record ClientMessage(String type, Double lat, Double lng, String address) {
     }
 
@@ -144,7 +144,7 @@ public class RoomWebSocketHandler extends TextWebSocketHandler {
     }
 
     private void send(WebSocketSession session, String payload) {
-        synchronized (session) { // WebSocketSession은 동시 전송에 안전하지 않다
+        synchronized (session) { // 동시에 보내면 에러 나서 동기화
             if (!session.isOpen()) {
                 return;
             }
