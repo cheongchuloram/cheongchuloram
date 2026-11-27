@@ -16,48 +16,17 @@ import {
     updateAppointment,
 } from "../services/appointmentService";
 
-// 임시 참가자 데이터
-const initialMembers = [
-    {
-        name: "김민지 (나)",
-        color: "#f4a6a6",
-        address: "OO구 OO로 OO-OO",
-        me: true,
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "박민수",
-        color: "#f6c9a0",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "배준한",
-        color: "#f7e27a",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "김길규",
-        color: "#b5e08a",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "윤나영",
-        color: "#7fdce3",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
+// 참여자별 지도 마커 색상
+const MEMBER_COLORS = [
+    "#f4a6a6", "#f6c9a0", "#f7e27a", "#b5e08a",
+    "#7fdce3", "#c4b5fd", "#f9a8d4",
 ];
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom }) {
     const roomId = roomInfo?.roomId;
+    const roomCode = roomInfo?.code;
 
     const [appointment, setAppointment] = useState(null);
     // 남은 시간을 계산하기 위한 현재 시각
@@ -69,13 +38,13 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
 
     // 1. 기존 약속 조회
     useEffect(() => {
-        if (!roomId || !accessToken) return;
+        if (!roomCode || !accessToken) return;
 
         let cancelled = false;
 
         async function loadAppointment() {
             try {
-                const data = await getAppointment(roomId, accessToken);
+                const data = await getAppointment(roomCode, accessToken);
 
                 if (!cancelled) {
                     setAppointment(
@@ -96,7 +65,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
         return () => {
             cancelled = true;
         };
-    }, [roomId, accessToken]);
+    }, [roomCode, accessToken]);
 
     // 2. 1초마다 현재 시간 갱신
     useEffect(() => {
@@ -145,15 +114,15 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
         : "";
 
     const handleSaveAppointment = async (appointmentAt) => {
-        if (!roomId || !accessToken || isSavingAppointment) return;
+        if (!roomCode || !accessToken || isSavingAppointment) return;
 
         setIsSavingAppointment(true);
         setAppointmentError("");
 
         try {
             const result = appointment
-                ? await updateAppointment(roomId, accessToken, appointmentAt)
-                : await createAppointment(roomId, accessToken, appointmentAt);
+                ? await updateAppointment(roomCode, accessToken, appointmentAt)
+                : await createAppointment(roomCode, accessToken, appointmentAt);
 
             setAppointment({
                 hasAppointment: true,
@@ -227,7 +196,76 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     const [isLocationOpen, setIsLocationOpen] = useState(false);
 
     // 참가자 목록
-    const [members, setMembers] = useState(initialMembers);
+    const [members, setMembers] = useState([]);
+    const [membersLoading, setMembersLoading] = useState(true);
+    const [membersError, setMembersError] = useState("");
+    const [isSavingDeparture, setIsSavingDeparture] = useState(false);
+
+    // 실제 모임방 참여자와 출발지를 DB에서 조회
+    useEffect(() => {
+        if (!roomId || !accessToken) {
+            setMembers([]);
+            setMembersLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        const loadMembers = async () => {
+            try {
+                const response = await fetch(`${API_URL}/api/rooms/${roomId}/members`, {
+                    headers: { Authorization: `Bearer ${accessToken}` },
+                });
+                if (!response.ok) {
+                    throw new Error(`참여자 조회에 실패했습니다. (${response.status})`);
+                }
+                const data = await response.json();
+                if (!Array.isArray(data)) {
+                    throw new Error("참여자 데이터 형식이 올바르지 않습니다.");
+                }
+                if (cancelled) return;
+
+                setMembers(data.map((member, index) => ({
+                    userId: member.userId,
+
+                    // 실제 회원 프로필
+                    name: member.name,
+                    nickname: member.nickname,
+                    profileImagePath: member.profileImagePath,
+
+                    // 본인 및 방장 여부
+                    me: member.me,
+                    host: member.host,
+
+                    // 지도 마커 정보
+                    color: MEMBER_COLORS[index % MEMBER_COLORS.length],
+                    address: member.address || "출발지 미설정",
+                    lat: member.lat ?? null,
+                    lng: member.lng ?? null,
+                })));
+                setMembersError("");
+            } catch (error) {
+                if (!cancelled) {
+                    console.error("참여자 목록 조회 오류:", error);
+                    setMembersError(error.message);
+                }
+            } finally {
+                if (!cancelled) setMembersLoading(false);
+            }
+        };
+
+        setMembers([]);
+        setMembersLoading(true);
+        loadMembers();
+
+        // 다른 참가자의 입장·퇴장·출발지 설정 변경도 반영
+        const timer = setInterval(loadMembers, 15000);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, [roomId, accessToken]);
+
 
     // 지도 관련 상태
     const [places, setPlaces] = useState([]);
@@ -247,31 +285,89 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     const [isSelectingLocation, setIsSelectingLocation] = useState(false);
     const [isLoadingDefaultOrigin, setIsLoadingDefaultOrigin] = useState(false);
 
-    // 출발지가 변경되면 이전 추천 결과 초기화
+    // 출발지가 바뀌면 이전 추천 결과 초기화
     const resetMeetingPoints = () => {
         setMeetingPoints([]);
         setCalculationError("");
         setSelectedMeetingPoint(null);
     };
 
-    // 참가자별 출발지 변경 버튼
+    // 서버에 저장한 뒤에만 프론트 상태 갱신 (로그인 사용자만 수정)
+    const saveMyDeparture = async (locationData) => {
+        if (!roomCode || !accessToken) {
+            throw new Error("방 정보 또는 로그인 정보가 없습니다.");
+        }
+        if (isSavingDeparture) {
+            throw new Error("출발지 저장이 진행 중입니다.");
+        }
+
+        const lat = Number(locationData?.lat);
+        const lng = Number(locationData?.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            throw new Error("올바른 출발지 좌표가 아닙니다.");
+        }
+
+        setIsSavingDeparture(true);
+        try {
+            const response = await fetch(
+                `${API_URL}/api/rooms/${encodeURIComponent(roomCode)}/departures/me`,
+                {
+                    method: "PUT",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        latitude: lat,
+                        longitude: lng,
+                        address: locationData.address || null,
+                        placeName: locationData.placeName || null,
+                    }),
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`출발지 저장에 실패했습니다. (${response.status})`);
+            }
+
+            const savedLocation = {
+                lat,
+                lng,
+                address: locationData.address || "선택한 위치",
+            };
+            setMembers((prev) => prev.map((member) =>
+                member.me ? { ...member, ...savedLocation } : member
+            ));
+            setCurrentLocation(savedLocation);
+            setSelectedPlace(savedLocation);
+            resetMeetingPoints();
+            return savedLocation;
+        } finally {
+            setIsSavingDeparture(false);
+        }
+    };
+
+    // 참가자 출발지 변경 (본인만 가능)
     const handleChangeLocation = (memberName) => {
+        const member = members.find((item) => item.name === memberName);
+        if (!member?.me) {
+            alert("본인의 출발지만 수정할 수 있습니다.");
+            return;
+        }
         setSelectedMemberName(memberName);
         setIsLocationOpen(true);
     };
 
-    // 위치 설정 모달 닫기
     const handleCloseLocation = () => {
+        if (isSavingDeparture) return;
         setIsLocationOpen(false);
         setSelectedMemberName(null);
     };
 
-    // 위치 설정 모달에서 출발지 확정
+    // 위치 선택 모달에서 내 출발지 저장
     const handleConfirmLocation = async (locationData) => {
         if (
-            !locationData ||
-            locationData.lat == null ||
-            locationData.lng == null ||
+            !locationData || locationData.lat == null || locationData.lng == null ||
             !Number.isFinite(Number(locationData.lat)) ||
             !Number.isFinite(Number(locationData.lng)) ||
             !selectedMemberName
@@ -280,58 +376,35 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
             return;
         }
 
+        const selectedMember = members.find(
+            (member) => member.name === selectedMemberName
+        );
+        if (!selectedMember?.me) {
+            alert("본인의 출발지만 수정할 수 있습니다.");
+            return;
+        }
+
         const lat = Number(locationData.lat);
         const lng = Number(locationData.lng);
-
         try {
-            // 서울 범위 검증
-            // 모달의 표시용 주소가 부정확할 수 있으므로 좌표로 확인
             const check = await validateSeoulLocation({ lat, lng });
-
             if (!check.ok) {
                 alert(check.message);
                 return;
             }
-        } catch (error) {
-            console.error("서울 범위 검증 오류:", error);
-            alert("위치 검증에 실패했습니다.");
-            return;
-        }
-
-        const selectedMember = members.find(
-            (member) => member.name === selectedMemberName
-        );
-
-        // 선택한 참가자의 출발지 업데이트
-        setMembers((prevMembers) =>
-            prevMembers.map((member) =>
-                member.name === selectedMemberName
-                    ? {
-                        ...member,
-                        address: locationData.address || "선택한 위치",
-                        lat,
-                        lng,
-                    }
-                    : member
-            )
-        );
-
-        // 내 출발지인 경우 지도에도 반영
-        if (selectedMember?.me) {
-            const updatedLocation = {
-                ...locationData,
+            await saveMyDeparture({
                 lat,
                 lng,
-            };
-
-            setCurrentLocation(updatedLocation);
-            setSelectedPlace(updatedLocation);
+                address: locationData.address || "선택한 위치",
+                placeName: locationData.placeName || null,
+            });
+            setIsLocationOpen(false);
+            setSelectedMemberName(null);
+            alert("출발지가 DB에 저장되었습니다.");
+        } catch (error) {
+            console.error("출발지 저장 오류:", error);
+            alert(error.message || "출발지 저장에 실패했습니다.");
         }
-
-        // 기존 추천 결과 초기화
-        resetMeetingPoints();
-
-        handleCloseLocation();
     };
 
     // 지환이 기능: 지도 클릭으로 직접 출발지 지정
@@ -383,31 +456,20 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
 
         if (!confirmed) return;
 
-        const clickedLocation = {
-            lat: latitude,
-            lng: longitude,
-            address,
-        };
-
-        setCurrentLocation(clickedLocation);
-        setSelectedPlace(clickedLocation);
-
-        setMembers((prevMembers) =>
-            prevMembers.map((member) =>
-                member.me
-                    ? {
-                        ...member,
-                        address,
-                        lat: latitude,
-                        lng: longitude,
-                    }
-                    : member
-            )
-        );
-
-        resetMeetingPoints();
-        setIsSelectingLocation(false);
+        try {
+            await saveMyDeparture({
+                lat: latitude,
+                lng: longitude,
+                address,
+            });
+            setIsSelectingLocation(false);
+            alert("출발지가 DB에 저장되었습니다.");
+        } catch (error) {
+            console.error("지도 출발지 저장 오류:", error);
+            alert(error.message || "출발지 저장에 실패했습니다.");
+        }
     };
+
     // 마이페이지에 등록된 기본 주소를 내 출발지로 설정
     const handleUseDefaultOrigin = async () => {
         // 중복 실행 방지
@@ -434,26 +496,16 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 address,
             };
 
-            // 4. 메인 지도 위치 변경
-            setCurrentLocation(defaultLocation);
-            setSelectedPlace(defaultLocation);
-
-            // 5. 내 출발지 정보 변경
-            setMembers((prevMembers) =>
-                prevMembers.map((member) =>
-                    member.me
-                        ? {
-                            ...member,
-                            ...defaultLocation,
-                        }
-                        : member
-                )
-            );
-
-            // 6. 이전 중간 지점 추천 결과 초기화
-            resetMeetingPoints();
-
-            // 7. 지도 직접 지정 모드 해제
+            // 저장 성공 후 화면 및 중간 지점 추천 초기화
+            const check = await validateSeoulLocation({
+                lat: defaultLocation.lat,
+                lng: defaultLocation.lng,
+            });
+            if (!check.ok) {
+                alert(check.message);
+                return;
+            }
+            await saveMyDeparture(defaultLocation);
             setIsSelectingLocation(false);
 
             alert("기본 주소를 내 출발지로 설정했습니다.");
@@ -474,6 +526,10 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     // 대중교통 기반 공평한 중간 지점 계산
     const handleCalculate = async () => {
         if (isCalculating) return;
+        if (membersLoading || membersError || members.length === 0) {
+            setCalculationError("참여자 목록을 불러온 후 다시 시도해 주세요.");
+            return;
+        }
 
         const missingMembers = members.filter(
             (member) =>
@@ -673,6 +729,28 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                                 {formattedAppointment}
                             </div>
 
+                            <button
+                                type="button"
+                                className="appointment-edit-button"
+                                onClick={() => {
+                                    setAppointmentError("");
+                                    setIsAppointmentOpen(true);
+                                }}
+                                disabled={isSavingAppointment}
+                                style={{
+                                    marginTop: "12px",
+                                    padding: "9px 14px",
+                                    border: "1px solid #93c5fd",
+                                    borderRadius: "8px",
+                                    color: "#2563eb",
+                                    backgroundColor: "#fff",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                ✏️ 약속 수정
+                            </button>
+
                             {remainingSeconds > 0 ? (
                                 <>
                                     <p className="appointment-countdown-label">
@@ -712,7 +790,9 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                     {isAppointmentOpen && (
                         <div className="appointment-panel-content">
                             <p className="appointment-panel-guide">
-                                약속할 날짜와 시간을 선택해 주세요.
+                                {appointment
+                                    ? "변경할 약속 날짜와 시간을 선택해 주세요."
+                                    : "약속할 날짜와 시간을 선택해 주세요."}
                             </p>
 
                             <AppointmentDateTimePicker
@@ -735,6 +815,11 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 </section>
             )}
 
+
+            {membersLoading && <p role="status">참여자 목록을 불러오는 중...</p>}
+            {membersError && (
+                <p role="alert" style={{ color: "red" }}>{membersError}</p>
+            )}
 
             <RoomCard
                 title={roomInfo?.title || "모임방"}

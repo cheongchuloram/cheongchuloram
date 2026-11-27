@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashMap;
 import org.springframework.http.HttpStatus;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
@@ -50,20 +51,36 @@ public class AuthService {
         this.cleanupService = cleanupService;
     }
 
-    // =====================================
-    // 1. 회원가입 API (기존 기능 유지)
-    // =====================================
     public Map<String, String> signup(SignupRequest request) {
 
         try {
+
+            Map<String, Object> signupBody = new HashMap<>();
+
+            signupBody.put("email", request.email());
+            signupBody.put("password", request.password());
+
+// Supabase Auth 사용자 메타데이터
+            Map<String, String> userMetadata = new HashMap<>();
+
+            if (request.name() != null && !request.name().isBlank()) {
+                userMetadata.put("name", request.name().trim());
+            }
+
+            if (request.nickname() != null && !request.nickname().isBlank()) {
+                userMetadata.put("nickname", request.nickname().trim());
+            }
+
+            if (!userMetadata.isEmpty()) {
+                signupBody.put("data", userMetadata);
+            }
+
+// Supabase Auth 회원가입 요청
             restClient.post()
                     .uri("/auth/v1/signup")
                     .header("apikey", publishableKey)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "email", request.email(),
-                            "password", request.password()
-                    ))
+                    .body(signupBody)
                     .retrieve()
                     .toBodilessEntity();
 

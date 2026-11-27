@@ -33,9 +33,11 @@ public class RoomService {
         this.memberRepository = memberRepository;
         this.transactionTemplate = transactionTemplate;
     }
-
-    // 1. 방 생성 및 최초 방장 등록
     public String createRoom(UUID hostUserId) {
+        return createRoom(hostUserId, null);
+    }
+    // 1. 방 생성 및 최초 방장 등록
+    public String createRoom(UUID hostUserId, String title) {
 
         if (hostUserId == null) {
             throw new IllegalArgumentException(
@@ -49,9 +51,13 @@ public class RoomService {
             try {
                 transactionTemplate.executeWithoutResult(status -> {
 
-                    Room room = roomRepository.saveAndFlush(
-                            new Room(code, hostUserId)
-                    );
+                    Room newRoom = new Room(code, hostUserId);
+
+                    if (title != null && !title.isBlank()) {
+                        newRoom.setTitle(title.trim());
+                    }
+
+                    Room room = roomRepository.saveAndFlush(newRoom);
 
                     // 방 생성자를 참여자로 자동 등록
                     int inserted = memberRepository.insertIfAbsent(
@@ -177,7 +183,9 @@ public class RoomService {
                                 .map(room -> Map.<String, Object>of(
                                         "roomId", room.getId(),
                                         "roomCode", room.getRoomCode(),
-                                        "title", "모임방 #" + room.getId()
+                                        "title", room.getTitle() != null && !room.getTitle().isBlank()
+                                                ? room.getTitle()
+                                                : "모임방 #" + room.getId()
                                 ))
                                 .orElse(null)
                 )

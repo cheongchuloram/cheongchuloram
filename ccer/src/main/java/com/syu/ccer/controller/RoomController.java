@@ -7,11 +7,13 @@ import com.syu.ccer.service.SupabaseTokenService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.syu.ccer.service.RoomMembersService;
 
 @RestController
 @RequestMapping("/api/rooms")
@@ -20,32 +22,53 @@ public class RoomController {
     private final RoomJoinService roomJoinService;
     private final RoomService roomService;
     private final SupabaseTokenService tokenService;
+    private final RoomMembersService roomMembersService;
 
     public RoomController(
             RoomJoinService roomJoinService,
             RoomService roomService,
-            SupabaseTokenService tokenService
+            SupabaseTokenService tokenService,
+            RoomMembersService roomMembersService
     ) {
         this.roomJoinService = roomJoinService;
         this.roomService = roomService;
         this.tokenService = tokenService;
+        this.roomMembersService = roomMembersService;
+    }
+
+    // 방 생성 요청 DTO
+    public record CreateRoomRequest(String title) {
     }
 
     // 1. 방 생성
     @PostMapping
     public ResponseEntity<Map<String, Object>> createRoom(
-            @RequestHeader("Authorization") String authorization
+            @RequestHeader("Authorization") String authorization,
+            @RequestBody(required = false) CreateRoomRequest request
     ) {
         UUID userId = tokenService.getUserId(authorization);
 
-        String roomCode = roomService.createRoom(userId);
+        String title = request != null ? request.title() : null;
+
+        if (title != null && title.trim().length() > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "방 이름은 100자 이하로 입력해주세요."
+            );
+        }
+
+        String roomCode = roomService.createRoom(userId, title);
         var room = roomService.findRoom(roomCode);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 Map.of(
                         "roomId", room.getId(),
                         "roomCode", roomCode,
-                        "hostUserId", userId
+                        "hostUserId", userId,
+                        "title", room.getTitle() != null
+                                && !room.getTitle().isBlank()
+                                ? room.getTitle()
+                                : "모임방 #" + room.getId()
                 )
         );
     }
@@ -58,6 +81,15 @@ public class RoomController {
         UUID userId = tokenService.getUserId(authorization);
 
         return roomService.getMyRooms(userId);
+    } // 3. 특정 모임방의 실제 참여자 및 출발지 조회
+    @GetMapping("/{roomId}/members")
+    public List<RoomMembersService.MemberResponse> getRoomMembers(
+            @PathVariable Long roomId,
+            @RequestHeader("Authorization") String authorization
+    ) {
+        UUID userId = tokenService.getUserId(authorization);
+
+        return roomMembersService.getMembers(roomId, userId);
     }
 
     // 3. 방 코드로 방 조회
@@ -69,7 +101,11 @@ public class RoomController {
 
         return Map.of(
                 "roomId", room.getId(),
-                "roomCode", room.getRoomCode()
+                "roomCode", room.getRoomCode(),
+                "title", room.getTitle() != null
+                        && !room.getTitle().isBlank()
+                        ? room.getTitle()
+                        : "모임방 #" + room.getId()
         );
     }
 
@@ -89,7 +125,7 @@ public class RoomController {
         );
     }
 
-    // 5. DB 담당자가 추가한 방 코드 기반 방 나가기 및 방장 위임
+    // 5. 방 코드 기반 방 나가기 및 방장 위임
     @DeleteMapping("/{roomCode}/leave")
     public ResponseEntity<Map<String, Object>> leaveRoomByCode(
             @PathVariable String roomCode,

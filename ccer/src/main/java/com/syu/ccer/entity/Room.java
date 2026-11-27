@@ -19,6 +19,9 @@ public class Room {
     // 방장 Supabase Auth UUID
     @Column(name = "host_user_id")
     private UUID hostUserId;
+    // 사용자가 지정한 모임방 이름
+    @Column(name = "title", length = 100)
+    private String title;
 
     @Column(name = "created_at", nullable = false,
             insertable = false, updatable = false)
@@ -66,5 +69,15 @@ public class Room {
 
     public void setHostUserId(UUID hostUserId) {
         this.hostUserId = hostUserId;
+    }
+
+    // 방 이름 조회
+    public String getTitle() {
+        return title;
+    }
+
+    // 방 이름 설정
+    public void setTitle(String title) {
+        this.title = title;
     }
 }

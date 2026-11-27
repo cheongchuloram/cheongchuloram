@@ -123,15 +123,16 @@ export default function Home({
         setMessage("");
 
         try {
-            const response = await fetch(
-                `${API_URL}/api/rooms`,
-                {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                }
-            );
+            const response = await fetch(`${API_URL}/api/rooms`, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    title: title.trim(),
+                }),
+            });
 
             if (!response.ok) {
                 throw new Error("방 생성에 실패했습니다.");

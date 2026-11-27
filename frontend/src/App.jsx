@@ -241,6 +241,7 @@ export default function App() {
         case "mypage":
             return (
                 <MyPage
+                    accessToken={accessToken}
                     onBack={() => setScreen("home")}
                 />
             );

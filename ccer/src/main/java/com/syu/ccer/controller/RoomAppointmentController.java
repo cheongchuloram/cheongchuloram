@@ -1,4 +1,3 @@
-
 package com.syu.ccer.controller;
 
 import com.syu.ccer.entity.RoomAppointment;
@@ -13,7 +12,7 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/rooms/{roomCode}/appointment")
+@RequestMapping("/api/v2/rooms/{roomCode}/appointment")
 public class RoomAppointmentController {
 
     private final RoomAppointmentService appointmentService;

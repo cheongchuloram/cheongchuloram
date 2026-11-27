@@ -327,3 +327,32 @@
   font-weight: 700;
   text-align: center;
 }
+
+/* 확정된 약속 수정 버튼 */
+.appointment-edit-button {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 11px 16px;
+
+  background-color: #ffffff;
+  color: #2563eb;
+
+  border: 1px solid #93c5fd;
+  border-radius: 10px;
+
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  transition: background-color 0.2s ease;
+}
+
+.appointment-edit-button:hover:not(:disabled) {
+  background-color: #eff6ff;
+}
+
+.appointment-edit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
