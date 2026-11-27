@@ -1,10 +1,5 @@
-<<<<<<< HEAD
-import { useEffect, useRef, useState } from "react";
-
-=======
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { fetchProfileImageBlob } from "../services/profileImageService";
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
 import MapView from "./MapView";
 import RoomCard from "./RoomCard";
 import LocationModal from "./LocationModal";
@@ -30,54 +25,6 @@ import {
     updateAppointment,
 } from "../services/appointmentService";
 
-<<<<<<< HEAD
-// 임시 참가자 데이터
-const initialMembers = [
-    {
-        name: "참여자1 (나)",
-        color: "#f4a6a6",
-        address: "OO구 OO로 OO-OO",
-        me: true,
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "참여자2",
-        color: "#f6c9a0",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "참여자3",
-        color: "#f7e27a",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "참여자4",
-        color: "#b5e08a",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-    {
-        name: "참여자5",
-        color: "#7fdce3",
-        address: "OO구 OO로 OO-OO",
-        lat: null,
-        lng: null,
-    },
-];
-
-export default function MapScreen({
-    roomInfo,
-    accessToken,
-    onGoHome,
-    onLeaveRoom,
-}) {
-=======
 // 참여자별 지도 마커 색상
 const MEMBER_COLORS = [
     "#f4a6a6", "#f6c9a0", "#f7e27a", "#b5e08a",
@@ -87,7 +34,6 @@ const MEMBER_COLORS = [
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom }) {
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
     const roomId = roomInfo?.roomId;
     const roomCode = roomInfo?.code;
 
@@ -429,13 +375,9 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     // 카테고리를 빠르게 바꿀 때 이전 검색 결과가 덮어쓰지 않도록 요청 번호 관리
     const placeSearchRequestRef = useRef(0);
 
-    // 지환이의 지도 직접 위치 지정 기능 복구
-    const [isSelectingLocation, setIsSelectingLocation] = useState(false);
-    const [isLoadingDefaultOrigin, setIsLoadingDefaultOrigin] = useState(false);
-
-<<<<<<< HEAD
-    // 주변 장소 검색 상태 초기화
+    // 주변 장소 검색 상태 초기화(임시, 나중에 수정해주세요)
     const clearPlaceSearch = () => {
+        // 진행 중인 검색 결과가 나중에 덮어쓰지 않도록 요청 번호 증가
         placeSearchRequestRef.current += 1;
 
         setSelectedCategory(null);
@@ -445,10 +387,11 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
         setIsSearchingPlaces(false);
     };
 
-    // 출발지가 변경되면 이전 추천 결과 초기화
-=======
+    // 지환이의 지도 직접 위치 지정 기능 복구
+    const [isSelectingLocation, setIsSelectingLocation] = useState(false);
+    const [isLoadingDefaultOrigin, setIsLoadingDefaultOrigin] = useState(false);
+
     // 출발지가 바뀌면 이전 추천 결과 초기화
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
     const resetMeetingPoints = () => {
         setMeetingPoints([]);
         setCalculationError("");
@@ -557,38 +500,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 alert(check.message);
                 return;
             }
-<<<<<<< HEAD
-        } catch (error) {
-            console.error("서울 범위 검증 오류:", error);
-            alert("위치 검증에 실패했습니다.");
-            return;
-        }
-
-        const selectedMember = members.find(
-            (member) => member.name === selectedMemberName
-        );
-
-        // 선택한 참가자의 출발지 업데이트
-        setMembers((prevMembers) =>
-            prevMembers.map((member) =>
-                member.name === selectedMemberName
-                    ? {
-                          ...member,
-                          address: locationData.address || "선택한 위치",
-                          lat,
-                          lng,
-                      }
-                    : member
-            )
-        );
-
-        // 내 출발지인 경우 지도에도 반영
-        if (selectedMember?.me) {
-            const updatedLocation = {
-                ...locationData,
-=======
             await saveMyDeparture({
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
                 lat,
                 lng,
                 address: locationData.address || "선택한 위치",
@@ -650,32 +562,6 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
 
         if (!confirmed) return;
 
-<<<<<<< HEAD
-        const clickedLocation = {
-            lat: latitude,
-            lng: longitude,
-            address,
-        };
-
-        setCurrentLocation(clickedLocation);
-        setSelectedPlace(clickedLocation);
-
-        setMembers((prevMembers) =>
-            prevMembers.map((member) =>
-                member.me
-                    ? {
-                          ...member,
-                          address,
-                          lat: latitude,
-                          lng: longitude,
-                      }
-                    : member
-            )
-        );
-
-        resetMeetingPoints();
-        setIsSelectingLocation(false);
-=======
         try {
             await saveMyDeparture({
                 lat: latitude,
@@ -688,7 +574,6 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
             console.error("지도 출발지 저장 오류:", error);
             alert(error.message || "출발지 저장에 실패했습니다.");
         }
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
     };
 
     // 마이페이지에 등록된 기본 주소를 내 출발지로 설정
@@ -717,28 +602,6 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 address,
             };
 
-<<<<<<< HEAD
-            // 4. 메인 지도 위치 변경
-            setCurrentLocation(defaultLocation);
-            setSelectedPlace(defaultLocation);
-
-            // 5. 내 출발지 정보 변경
-            setMembers((prevMembers) =>
-                prevMembers.map((member) =>
-                    member.me
-                        ? {
-                              ...member,
-                              ...defaultLocation,
-                          }
-                        : member
-                )
-            );
-
-            // 6. 이전 중간 지점 추천 결과 초기화
-            resetMeetingPoints();
-
-            // 7. 지도 직접 지정 모드 해제
-=======
             // 저장 성공 후 화면 및 중간 지점 추천 초기화
             const check = await validateSeoulLocation({
                 lat: defaultLocation.lat,
@@ -749,7 +612,6 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 return;
             }
             await saveMyDeparture(defaultLocation);
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
             setIsSelectingLocation(false);
 
             alert("기본 주소를 내 출발지로 설정했습니다.");
@@ -1187,15 +1049,12 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 </section>
             )}
 
-<<<<<<< HEAD
-=======
 
             {membersLoading && <p role="status">참여자 목록을 불러오는 중...</p>}
             {membersError && (
                 <p role="alert" style={{ color: "red" }}>{membersError}</p>
             )}
 
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
             <RoomCard
                 title={roomInfo?.title || "모임방"}
                 code={roomInfo?.code || "------"}

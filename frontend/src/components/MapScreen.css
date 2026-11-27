@@ -327,381 +327,6 @@
   font-weight: 700;
   text-align: center;
 }
-<<<<<<< HEAD
-/* ===== 주변 장소 추천 패널 ===== */
-.place-recommendation-panel {
-    position: absolute;
-    top: 130px;
-    right: 20px;
-    z-index: 10;
-
-    width: 340px;
-    max-height: calc(100vh - 290px);
-    overflow-y: auto;
-
-    padding: 18px;
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
-}
-
-.place-panel-title {
-    margin: 0 0 12px;
-    font-size: 16px;
-    font-weight: 800;
-    color: #111;
-}
-
-.place-category-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-}
-
-.place-category-button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-
-    min-height: 68px;
-    padding: 8px 2px;
-
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-
-    color: #444;
-    font-size: 12px;
-    font-weight: 600;
-    transition: 0.15s;
-}
-
-.place-category-icon {
-    font-size: 20px;
-}
-
-.place-category-button:hover:not(:disabled) {
-    background: #f3f5ff;
-    border-color: #a5b4fc;
-}
-
-.place-category-button.active {
-    background: #e8edff;
-    border: 1px solid #4a67e8;
-    color: #3755d4;
-}
-
-.place-category-button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
-.place-panel-guide {
-    margin: 14px 0 4px;
-    padding: 12px 8px;
-    text-align: center;
-    font-size: 13px;
-    line-height: 1.5;
-    color: #888;
-    background: #f8f9fc;
-    border-radius: 10px;
-}
-
-.place-panel-guide strong {
-    color: #3755d4;
-}
-
-/* 결과 영역 */
-.place-result-section {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid #eee;
-}
-
-.place-result-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 10px;
-}
-
-.place-result-header strong {
-    font-size: 15px;
-    font-weight: 800;
-    color: #111;
-}
-
-.place-result-header span {
-    font-size: 11px;
-    color: #888;
-}
-
-.place-panel-loading,
-.place-panel-error {
-    padding: 12px;
-    text-align: center;
-    font-size: 13px;
-}
-
-.place-panel-loading {
-    color: #666;
-}
-
-.place-panel-error {
-    color: #dc2626;
-}
-
-.recommended-place-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.recommended-place-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    width: 100%;
-    padding: 10px;
-
-    background: #fff;
-    border: 1px solid #ececec;
-    border-radius: 12px;
-
-    text-align: left;
-    transition: 0.15s;
-}
-
-.recommended-place-item:hover {
-    background: #f8f9ff;
-    border-color: #b8c3ff;
-}
-
-.recommended-place-item.selected {
-    background: #eef1ff;
-    border: 1.5px solid #4a67e8;
-}
-
-.place-thumb {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 56px;
-    height: 56px;
-    border-radius: 10px;
-    background: #f1f4ff;
-    font-size: 24px;
-}
-
-.place-item-info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.place-item-info strong {
-    font-size: 14px;
-    font-weight: 700;
-    color: #111;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.place-item-address {
-    font-size: 12px;
-    color: #666;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.place-item-meta {
-    font-size: 11px;
-    color: #888;
-}
-
-.place-item-arrow {
-    flex-shrink: 0;
-    font-size: 20px;
-    color: #999;
-}
-
-/* ===== 하단 장소 상세 카드 ===== */
-.place-detail-card {
-    position: absolute;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-
-    display: flex;
-    align-items: center;
-    gap: 14px;
-
-    width: min(560px, calc(100vw - 40px));
-    padding: 14px 16px;
-
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-}
-
-.place-detail-thumb {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 72px;
-    height: 72px;
-    border-radius: 12px;
-    background: #f1f4ff;
-    font-size: 32px;
-}
-
-.place-detail-info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.place-detail-info strong {
-    font-size: 16px;
-    font-weight: 800;
-    color: #111;
-}
-
-.place-detail-info span {
-    font-size: 13px;
-    color: #555;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.place-detail-meta {
-    color: #888 !important;
-    font-size: 12px !important;
-}
-
-.place-detail-actions {
-    flex-shrink: 0;
-    display: flex;
-    gap: 8px;
-}
-
-.place-detail-btn {
-    height: 40px;
-    padding: 0 14px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.place-detail-btn.outline {
-    background: #fff;
-    border: 1.5px solid #4a67e8;
-    color: #4a67e8;
-}
-
-.place-detail-btn.primary {
-    background: #4a67e8;
-    color: #fff;
-}
-
-.place-detail-btn.primary:hover {
-    background: #3755d4;
-}
-
-/* ===== 지도 위 커스텀 오버레이 ===== */
-.map-place-pill {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-
-    padding: 6px 12px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 999px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-
-    font-size: 13px;
-    font-weight: 700;
-    color: #222;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-/* 말풍선 아래 점 */
-.map-place-pill::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: -9px;
-    transform: translateX(-50%);
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #4a67e8;
-    border: 2px solid #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-.map-place-pill.selected {
-    background: #4a67e8;
-    border-color: #4a67e8;
-    color: #fff;
-}
-
-.map-center-label {
-    padding: 6px 14px;
-    background: #fff;
-    border: 1px solid #c7d2fe;
-    border-radius: 999px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-
-    font-size: 13px;
-    font-weight: 800;
-    color: #3755d4;
-    white-space: nowrap;
-}
-
-@media (max-width: 768px) {
-    .place-recommendation-panel {
-        top: auto;
-        right: 10px;
-        bottom: 15px;
-        left: 10px;
-
-        width: auto;
-        max-height: 40vh;
-    }
-
-    .place-detail-card {
-        bottom: calc(40vh + 25px);
-        flex-wrap: wrap;
-    }
-
-    .place-detail-actions {
-        width: 100%;
-    }
-
-    .place-detail-btn {
-        flex: 1;
-    }
-=======
 
 /* 확정된 약속 수정 버튼 */
 .appointment-edit-button {
@@ -730,5 +355,327 @@
 .appointment-edit-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
->>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
+}
+
+/* ===== 주변 장소 추천 패널 (오른쪽 가운데) ===== */
+.place-recommendation-panel {
+  position: absolute;
+  top: 124px;
+  right: 20px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 124px - 150px);
+  padding: 18px 16px 14px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: #333333;
+}
+
+.place-panel-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #333333;
+}
+
+.place-category-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.map-screen .place-category-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f8f9fc;
+  color: #333333;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.place-category-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.map-screen .place-category-button:hover:not(:disabled) {
+  background: #edf2ff;
+  border-color: #93c5fd;
+}
+
+.map-screen .place-category-button.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.map-screen .place-category-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.place-panel-guide {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #777777;
+}
+
+.place-result-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eeeeee;
+}
+
+.place-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.place-result-header span {
+  font-size: 11px;
+  color: #777777;
+}
+
+.place-panel-loading {
+  margin: 6px 0;
+  font-size: 12px;
+  color: #2563eb;
+}
+
+.place-panel-error {
+  margin: 6px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #dc2626;
+}
+
+.recommended-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.map-screen .recommended-place-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #333333;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.map-screen .recommended-place-item:hover {
+  background: #f8fafc;
+  border-color: #93c5fd;
+}
+
+.map-screen .recommended-place-item.selected {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.place-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f1f4ff;
+  font-size: 18px;
+}
+
+.place-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.place-item-info strong {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-item-address {
+  overflow: hidden;
+  font-size: 11px;
+  color: #777777;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-item-meta {
+  font-size: 11px;
+  color: #2563eb;
+}
+
+.place-item-arrow {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: #aaaaaa;
+}
+
+/* ===== 선택한 장소 상세 카드 (아래 가운데) ===== */
+.place-detail-card {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  color: #333333;
+}
+
+.place-detail-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #f1f4ff;
+  font-size: 24px;
+}
+
+.place-detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.place-detail-info strong {
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-detail-info span {
+  overflow: hidden;
+  font-size: 12px;
+  color: #777777;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-detail-info .place-detail-meta {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.place-detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.map-screen .place-detail-btn {
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-screen .place-detail-btn.outline {
+  border: 1px solid #93c5fd;
+  background: #ffffff;
+  color: #2563eb;
+}
+
+.map-screen .place-detail-btn.outline:hover {
+  background: #eff6ff;
+}
+
+.map-screen .place-detail-btn.primary {
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.map-screen .place-detail-btn.primary:hover {
+  background: #1d4ed8;
+}
+
+/* ===== 지도 위 말풍선 (MapView) ===== */
+.map-screen .map-place-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 160px;
+  padding: 5px 10px;
+  border: 1px solid #d9dce5;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #333333;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.map-place-pill span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-screen .map-place-pill.selected {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.map-center-label {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #1e3a8a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
