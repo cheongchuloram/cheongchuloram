@@ -106,7 +106,7 @@ public class AppointmentService {
     }
 
     // 약속 시간이 지난 약속 자동 완료
-    @Scheduled(fixedDelay = 60000)
+    //@Scheduled(fixedDelay = 60000)
     @Transactional
     public void completeExpiredAppointments() {
 

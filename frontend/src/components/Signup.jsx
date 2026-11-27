@@ -15,6 +15,7 @@ export default function Signup({ onBackToLogin }) {
     const [step, setStep] = useState(1);
     const [showProfileModal, setShowProfileModal] = useState(false);
 
+    const [name, setName] = useState("");
     const [nickname, setNickname] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -80,6 +81,15 @@ export default function Signup({ onBackToLogin }) {
 
 
     const validateProfile = () => {
+        // 이름 검사
+        if (!name.trim()) {
+            return "이름을 입력해주세요.";
+        }
+
+        if (name.trim().length > 50) {
+            return "이름은 50자 이하로 입력해주세요.";
+        }
+
         // 닉네임 검사
         if (!nickname.trim()) {
             return "닉네임을 입력해주세요.";
@@ -210,6 +220,8 @@ export default function Signup({ onBackToLogin }) {
                 body: JSON.stringify({
                     email: email.trim(),
                     password: password,
+                    name: name.trim(),
+                    nickname: nickname.trim(),
                 }),
             });
 
@@ -299,6 +311,25 @@ export default function Signup({ onBackToLogin }) {
                                 <Avatar />
                                 <span className="oj-avatar-edit">+</span>
                             </button>
+                        </div>
+
+                        <div className="oj-field">
+                            <label htmlFor="oj-name">
+                                이름 <strong>*</strong>
+                            </label>
+                            <div className="oj-input-wrap">
+                                <span>♙</span>
+                                <input
+                                    id="oj-name"
+                                    type="text"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    placeholder="이름을 입력해주세요"
+                                    maxLength={50}
+                                    autoComplete="name"
+                                    required
+                                />
+                            </div>
                         </div>
 
                         <div className="oj-field">

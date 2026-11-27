@@ -41,3 +41,66 @@ export async function updateMyProfile({ nickname, defaultAddress }) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   return next;
 }
+
+// Spring Boot API 주소
+const PROFILE_API_URL =
+    (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+// DB에 저장된 내 프로필 조회
+export async function getMyServerProfile(accessToken) {
+  if (!accessToken) {
+    throw new Error("로그인이 필요합니다.");
+  }
+
+  const response = await fetch(
+      `${PROFILE_API_URL}/api/users/me`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+        `프로필 조회에 실패했습니다. (${response.status})`
+    );
+  }
+
+  return response.json();
+}
+
+// DB에 이름과 닉네임 저장
+export async function updateMyServerProfile(
+    accessToken,
+    name,
+    nickname
+) {
+  if (!accessToken) {
+    throw new Error("로그인이 필요합니다.");
+  }
+
+  const response = await fetch(
+      `${PROFILE_API_URL}/api/users/me`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          nickname: nickname.trim(),
+        }),
+      }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+        `프로필 저장에 실패했습니다. (${response.status})`
+    );
+  }
+
+  return response.json();
+}

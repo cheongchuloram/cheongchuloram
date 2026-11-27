@@ -1,4 +1,3 @@
-
 package com.syu.ccer.entity;
 
 import jakarta.persistence.*;
@@ -17,8 +16,12 @@ public class Room {
             unique = true, length = 6)
     private String roomCode;
 
+    // 방장 Supabase Auth UUID
     @Column(name = "host_user_id")
     private UUID hostUserId;
+    // 사용자가 지정한 모임방 이름
+    @Column(name = "title", length = 100)
+    private String title;
 
     @Column(name = "created_at", nullable = false,
             insertable = false, updatable = false)
@@ -27,12 +30,12 @@ public class Room {
     protected Room() {
     }
 
-    // 기존 생성자 유지
+    // 방 코드만 사용하는 생성자
     public Room(String roomCode) {
         this.roomCode = roomCode;
     }
 
-    // 방장 ID를 포함하는 생성자
+    // 방 코드와 방장을 함께 지정하는 생성자
     public Room(String roomCode, UUID hostUserId) {
         this.roomCode = roomCode;
         this.hostUserId = hostUserId;
@@ -50,16 +53,31 @@ public class Room {
         return hostUserId;
     }
 
-    // 방장 권한 이전
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
     public void changeHost(UUID newHostUserId) {
         if (newHostUserId == null) {
-            throw new IllegalArgumentException("새로운 방장 ID가 필요합니다.");
+            throw new IllegalArgumentException(
+                    "새로운 방장 ID가 필요합니다."
+            );
         }
 
         this.hostUserId = newHostUserId;
     }
 
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
+    public void setHostUserId(UUID hostUserId) {
+        this.hostUserId = hostUserId;
+    }
+
+    // 방 이름 조회
+    public String getTitle() {
+        return title;
+    }
+
+    // 방 이름 설정
+    public void setTitle(String title) {
+        this.title = title;
     }
 }

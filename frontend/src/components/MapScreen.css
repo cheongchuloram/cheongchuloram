@@ -327,6 +327,7 @@
   font-weight: 700;
   text-align: center;
 }
+<<<<<<< HEAD
 /* ===== 주변 장소 추천 패널 ===== */
 .place-recommendation-panel {
     position: absolute;
@@ -700,4 +701,34 @@
     .place-detail-btn {
         flex: 1;
     }
+=======
+
+/* 확정된 약속 수정 버튼 */
+.appointment-edit-button {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 11px 16px;
+
+  background-color: #ffffff;
+  color: #2563eb;
+
+  border: 1px solid #93c5fd;
+  border-radius: 10px;
+
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  transition: background-color 0.2s ease;
+}
+
+.appointment-edit-button:hover:not(:disabled) {
+  background-color: #eff6ff;
+}
+
+.appointment-edit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+>>>>>>> 944393ac686f942401e672c9f8d4e5f540649bc2
 }

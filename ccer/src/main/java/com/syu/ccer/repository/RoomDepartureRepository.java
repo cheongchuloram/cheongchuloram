@@ -3,6 +3,9 @@ package com.syu.ccer.repository;
 
 import com.syu.ccer.entity.RoomDepartureLocation;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,4 +28,12 @@ public interface RoomDepartureRepository
             Long roomId,
             UUID userId
     );
+
+    // 회원 탈퇴 시 해당 사용자의 모든 출발 위치 삭제
+    @Modifying(
+            clearAutomatically = true,
+            flushAutomatically = true
+    )
+    @Query("DELETE FROM RoomDepartureLocation d WHERE d.userId = :userId")
+    int deleteAllByUserId(@Param("userId") UUID userId);
 }

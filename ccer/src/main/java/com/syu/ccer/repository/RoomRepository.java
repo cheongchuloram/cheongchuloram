@@ -2,12 +2,12 @@ package com.syu.ccer.repository;
 
 import com.syu.ccer.entity.Room;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import jakarta.persistence.LockModeType;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -26,10 +26,25 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             UUID hostUserId
     );
 
-    // 방장 위임 및 방 나가기 처리 중 동시 변경 방지
+    // 기존 main: 방 ID로 조회하면서 비관적 쓰기 잠금
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT r FROM Room r WHERE r.id = :roomId")
+    @Query("""
+            SELECT r
+            FROM Room r
+            WHERE r.id = :roomId
+            """)
     Optional<Room> findByIdForUpdate(
             @Param("roomId") Long roomId
+    );
+
+    // DB 담당자 브랜치: 방 코드로 조회하면서 비관적 쓰기 잠금
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT r
+            FROM Room r
+            WHERE r.roomCode = :roomCode
+            """)
+    Optional<Room> findByRoomCodeForUpdate(
+            @Param("roomCode") String roomCode
     );
 }

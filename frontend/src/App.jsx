@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Login from "./components/Login";
 import Signup from "./components/Signup";
@@ -13,6 +13,7 @@ import ResetPassword from "./components/ResetPassword";
 const TEST_SCREEN = "login";
 
 const SESSION_KEY = "ojakgyo_session";
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 // 새로고침할 때 저장된 로그인 정보 복원
 function readStoredSession() {
@@ -53,6 +54,9 @@ export default function App() {
     });
 
     const [roomInfo, setRoomInfo] = useState(null);
+    const [recentRooms, setRecentRooms] = useState([]);
+    const [recentRoomsLoading, setRecentRoomsLoading] = useState(false);
+    const [recentRoomsError, setRecentRoomsError] = useState("");
 
 // 저장된 세션에서 사용자 및 토큰 가져오기
     const user = session?.user ?? null;
@@ -110,6 +114,78 @@ export default function App() {
         setRoomInfo(null);
         setScreen("login");
     };
+    useEffect(() => {
+        if (screen !== "home") {
+            return;
+        }
+
+        if (!accessToken) {
+            setRecentRooms([]);
+            setRecentRoomsError("");
+            return;
+        }
+
+        const controller = new AbortController();
+
+        const loadRecentRooms = async () => {
+            setRecentRoomsLoading(true);
+            setRecentRoomsError("");
+
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/rooms/my`,
+                    {
+                        method: "GET",
+                        headers: {
+                            Authorization: `Bearer ${accessToken}`,
+                        },
+                        signal: controller.signal,
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        response.status === 401 ||
+                        response.status === 403
+                            ? "로그인 인증이 만료되었습니다."
+                            : "이전 방 참여 이력을 불러오지 못했습니다."
+                    );
+                }
+
+                const rooms = await response.json();
+
+                if (!Array.isArray(rooms)) {
+                    throw new Error(
+                        "서버에서 올바른 방 목록을 받지 못했습니다."
+                    );
+                }
+
+                if (!controller.signal.aborted) {
+                    setRecentRooms(rooms);
+                }
+
+            } catch (error) {
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                setRecentRooms([]);
+                setRecentRoomsError(
+                    error.message ||
+                    "참여 이력 조회 중 오류가 발생했습니다."
+                );
+
+            } finally {
+                if (!controller.signal.aborted) {
+                    setRecentRoomsLoading(false);
+                }
+            }
+        };
+
+        loadRecentRooms();
+
+        return () => controller.abort();
+    }, [screen, accessToken]);
 
     switch (screen) {
         case "login":
@@ -153,7 +229,9 @@ export default function App() {
             return (
                 <Home
                     accessToken={accessToken}
-                    recentRooms={[]}
+                    recentRooms={recentRooms}
+                    recentRoomsLoading={recentRoomsLoading}
+                    recentRoomsError={recentRoomsError}
                     onEnterRoom={handleRoomEnter}
                     onMyPage={() => setScreen("mypage")}
                     onLogout={handleLogout}
@@ -163,6 +241,7 @@ export default function App() {
         case "mypage":
             return (
                 <MyPage
+                    accessToken={accessToken}
                     onBack={() => setScreen("home")}
                 />
             );
