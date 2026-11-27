@@ -6,6 +6,17 @@ import { resolveDefaultAddressOrigin } from "../services/originService";
 
 // 검색 디바운스(ms)
 const SEARCH_DEBOUNCE_MS = 300;
+// 현재 위치 대기 시간 (넘으면 기본 주소로 대체)
+const GEO_TIMEOUT_MS = 5000;
+const TOAST_MS = 3000;
+
+// 위치 실패 이유
+const GEO_FAIL_REASONS = {
+  0: "이 브라우저는 위치 기능을 지원하지 않아",
+  1: "위치 권한이 거부되어",
+  2: "현재 위치를 확인할 수 없어",
+  3: "5초 안에 위치를 찾지 못해",
+};
 
 function SearchStatus({ status }) {
   if (status.state === "searching") {
@@ -32,6 +43,16 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
   const [locationData, setLocationData] = useState(null); // { lat, lng, address }
   const [searchStatus, setSearchStatus] = useState({ state: "idle" });
   const searchRequestIdRef = useRef(0);
+  const [toast, setToast] = useState(null); // { message, type }
+  const toastTimerRef = useRef(null);
+
+  const showToast = (message, type = "info") => {
+    clearTimeout(toastTimerRef.current);
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), TOAST_MS);
+  };
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   const miniMapRef = useRef(null); // 미니 지도 DOM 참조
   const miniMapInstanceRef = useRef(null);
@@ -93,10 +114,37 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
     map.setCenter(moveLatLon);
   };
 
+  // 기본 주소를 선택. 성공하면 true
+  const selectDefaultAddress = async (failPrefix) => {
+    const result = await resolveDefaultAddressOrigin();
+    if (!result.ok) {
+      showToast(failPrefix ? `${failPrefix} 기본 주소도 불러오지 못했어요. ${result.message}` : result.message, "error");
+      return false;
+    }
+
+    const { lat, lng, address } = result.origin;
+    // 선택만 하고 저장은 설정 완료 누를 때
+    setLocationData({ lat, lng, address });
+    updateMiniMapMarker(lat, lng);
+    showToast(failPrefix ? `${failPrefix} 기본 주소로 설정했어요: ${address}` : `기본 주소로 설정했어요: ${address}`);
+    return true;
+  };
+
+  // 현재 위치 실패 시 기본 주소로 대체 (FR-011)
+  const fallbackToDefaultAddress = async (code) => {
+    console.warn("현재 위치를 가져오지 못했습니다. code:", code);
+    setLoading(true);
+    try {
+      await selectDefaultAddress(GEO_FAIL_REASONS[code] ?? GEO_FAIL_REASONS[2]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // 현재 위치로 설정
   const handleCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert("이 브라우저는 위치 정보를 지원하지 않습니다. 장소를 검색하거나 지도에서 직접 지정해 주세요.");
+      fallbackToDefaultAddress(0);
       return;
     }
 
@@ -110,7 +158,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
             // 서울 범위 먼저 체크
             const check = await validateSeoulLocation({ lat, lng });
             if (!check.ok) {
-              alert(check.message);
+              showToast(check.message, "error");
               return;
             }
 
@@ -124,27 +172,16 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
             // 선택만 하고 저장은 설정 완료 누를 때
             setLocationData({ lat, lng, address });
             updateMiniMapMarker(lat, lng);
-
-            if (address !== "현재 위치") {
-              alert(`현재 위치가 선택되었습니다: ${address}`);
-            }
+            showToast(address !== "현재 위치" ? `현재 위치로 설정했어요: ${address}` : "현재 위치로 설정했어요");
           } finally {
             setLoading(false);
           }
         },
         (error) => {
           setLoading(false);
-          console.warn("위치 정보를 가져오지 못했습니다.", error);
-
-          // 위치 못 가져오면 기본 좌표 안 쓰고 안내만
-          const messages = {
-            1: "위치 권한이 거부되었습니다. 브라우저 설정에서 허용하거나 아래에서 장소를 검색해 직접 지정해 주세요.",
-            2: "현재 위치를 확인할 수 없습니다. 네트워크를 확인하거나 장소를 검색해 지정해 주세요.",
-            3: "위치 확인 시간이 초과되었습니다. 다시 시도하거나 장소를 검색해 지정해 주세요.",
-          };
-          alert(messages[error.code] ?? messages[2]);
+          fallbackToDefaultAddress(error.code);
         },
-        { timeout: 10000, enableHighAccuracy: true }
+        { timeout: GEO_TIMEOUT_MS, enableHighAccuracy: true }
     );
   };
 
@@ -152,16 +189,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
   const handleDefaultAddress = async () => {
     setLoading(true);
     try {
-      const result = await resolveDefaultAddressOrigin();
-      if (!result.ok) {
-        alert(result.message);
-        return;
-      }
-
-      const { lat, lng, address } = result.origin;
-      // 현재 위치랑 똑같이 선택만
-      setLocationData({ lat, lng, address });
-      updateMiniMapMarker(lat, lng);
+      await selectDefaultAddress();
     } finally {
       setLoading(false);
     }
@@ -209,7 +237,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
   // 설정 완료
   const handleConfirmClick = () => {
     if (!locationData) {
-      alert("위치를 먼저 선택해 주세요. 현재 위치를 쓰거나 장소를 검색해 지정할 수 있어요.");
+      showToast("위치를 먼저 선택해 주세요. 현재 위치를 쓰거나 장소를 검색해 지정할 수 있어요.", "error");
       return;
     }
     if (onConfirm) onConfirm(locationData);
@@ -263,6 +291,12 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
           {/* 미니 지도 */}
           <div ref={miniMapRef} className="mini-map" style={{ overflow: 'hidden', position: 'relative' }}>
           </div>
+
+          {toast && (
+              <div className={`lm-toast lm-toast--${toast.type}`} role="status">
+                {toast.message}
+              </div>
+          )}
 
           <button className="btn-confirm" onClick={handleConfirmClick}>
             이 위치로 설정 완료하기
