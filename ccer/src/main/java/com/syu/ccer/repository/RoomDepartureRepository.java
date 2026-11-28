@@ -36,4 +36,16 @@ public interface RoomDepartureRepository
     )
     @Query("DELETE FROM RoomDepartureLocation d WHERE d.userId = :userId")
     int deleteAllByUserId(@Param("userId") UUID userId);
+    // 특정 방의 모든 출발 위치 삭제
+    @Modifying(
+            clearAutomatically = true,
+            flushAutomatically = true
+    )
+    @Query("""
+        DELETE FROM RoomDepartureLocation d
+        WHERE d.roomId = :roomId
+        """)
+    int deleteAllByRoomId(
+            @Param("roomId") Long roomId
+    );
 }

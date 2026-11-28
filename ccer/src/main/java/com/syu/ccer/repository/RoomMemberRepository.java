@@ -66,5 +66,18 @@ public interface RoomMemberRepository
             """)
     int deleteAllByUserId(
             @Param("userId") UUID userId
+
+    );
+    // 특정 방의 모든 참여자 삭제 (방 자동 삭제용)
+    @Modifying(
+            clearAutomatically = true,
+            flushAutomatically = true
+    )
+    @Query("""
+            DELETE FROM RoomMember m
+            WHERE m.roomId = :roomId
+            """)
+    int deleteAllByRoomId(
+            @Param("roomId") Long roomId
     );
 }
