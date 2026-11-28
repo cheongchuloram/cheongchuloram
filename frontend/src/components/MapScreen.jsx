@@ -14,6 +14,7 @@ import {
 import { findBalancedMeetingPoints } from "../services/transitMeetingService";
 import { validateSeoulLocation } from "../utils/seoulRange";
 import { resolveDefaultAddressOrigin } from "../services/originService";
+import useRoomSocket from "../hooks/useRoomSocket";
 import {
     PLACE_SEARCH_RADIUS,
     PLACE_SEARCH_SIZE,
@@ -199,6 +200,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
             }
 
             // 서버에서 정상적으로 퇴장한 경우에만 홈으로 이동
+            realtime.leave();
             onLeaveRoom?.();
         } catch (error) {
             alert(error.message || "방 나가기 중 오류가 발생했습니다.");
@@ -216,6 +218,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     const [membersError, setMembersError] = useState("");
     const [isSavingDeparture, setIsSavingDeparture] = useState(false);
     const [profileImageUrls, setProfileImageUrls] = useState({});
+    const reloadMembersRef = useRef(null);
 
     // 실제 모임방 참여자와 출발지를 DB에서 조회
     useEffect(() => {
@@ -272,15 +275,24 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
 
         setMembers([]);
         setMembersLoading(true);
+        reloadMembersRef.current = loadMembers;
         loadMembers();
 
         // 다른 참가자의 입장·퇴장·출발지 설정 변경도 반영
         const timer = setInterval(loadMembers, 15000);
         return () => {
             cancelled = true;
+            reloadMembersRef.current = null;
             clearInterval(timer);
         };
     }, [roomId, accessToken]);
+
+    // 다른 참여자가 들어오거나 나가면 바로 목록 갱신 (FR-010)
+    const realtime = useRoomSocket({
+        roomId,
+        accessToken,
+        onMembersChanged: () => reloadMembersRef.current?.(),
+    });
 
     // 참여자의 사진 경로가 변경되었을 때만 다시 조회
     const profileImagePathsKey = members
@@ -449,6 +461,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
             setCurrentLocation(savedLocation);
             setSelectedPlace(savedLocation);
             resetMeetingPoints();
+            realtime.notifyChanged();
             return savedLocation;
         } finally {
             setIsSavingDeparture(false);
@@ -791,7 +804,10 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 <button
                     className="btn-home"
                     type="button"
-                    onClick={onGoHome}
+                    onClick={() => {
+                        realtime.away();
+                        onGoHome?.();
+                    }}
                     disabled={isLeavingRoom}
                 >
                     홈 화면으로
