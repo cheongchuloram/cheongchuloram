@@ -22,16 +22,16 @@ public interface RoomAppointmentRepository
     // 방 ID로 약속 삭제
     void deleteByRoomId(Long roomId);
 
-    // 약속 시간이 2시간 이상 지난 SCHEDULED 방 조회
+    // 만료된 SCHEDULED 약속의 방 ID 조회
+    // 이 단계에서는 행 잠금을 획득하지 않음
     @Query(value = """
         SELECT a.room_id
         FROM public.room_appointments a
         WHERE a.status = 'SCHEDULED'
           AND (a.appointment_date + a.appointment_time) <= :cutoff
         ORDER BY a.room_id
-        FOR UPDATE OF a SKIP LOCKED
         """, nativeQuery = true)
-    List<Long> findExpiredRoomIdsForUpdate(
+    List<Long> findExpiredRoomIds(
             @Param("cutoff") LocalDateTime cutoff
     );
 }

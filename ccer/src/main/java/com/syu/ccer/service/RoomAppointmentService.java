@@ -1,4 +1,3 @@
-
 package com.syu.ccer.service;
 
 import com.syu.ccer.entity.Room;
@@ -10,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.syu.ccer.repository.RoomRepository;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -22,16 +22,20 @@ public class RoomAppointmentService {
     private final RoomAppointmentRepository appointmentRepository;
     private final RoomMemberRepository memberRepository;
     private final RoomService roomService;
+    private final RoomRepository roomRepository;
+
 
     public RoomAppointmentService(
-            RoomAppointmentRepository appointmentRepository,
-            RoomMemberRepository memberRepository,
-            RoomService roomService
-    ) {
-        this.appointmentRepository = appointmentRepository;
-        this.memberRepository = memberRepository;
-        this.roomService = roomService;
-    }
+        RoomAppointmentRepository appointmentRepository,
+        RoomMemberRepository memberRepository,
+        RoomService roomService,
+        RoomRepository roomRepository
+        ) {
+    this.appointmentRepository = appointmentRepository;
+    this.memberRepository = memberRepository;
+    this.roomService = roomService;
+    this.roomRepository = roomRepository;
+        }
 
     // 1. 약속 생성
     @Transactional
@@ -45,7 +49,7 @@ public class RoomAppointmentService {
             Double latitude,
             Double longitude
     ) {
-        Room room = getAuthorizedRoom(roomCode, userId);
+        Room room = getAuthorizedRoomForUpdate(roomCode, userId);
         checkHost(room, userId);
 
         if (appointmentRepository.existsByRoomId(room.getId())) {
@@ -80,7 +84,7 @@ public class RoomAppointmentService {
     // 2. 약속 조회
     public RoomAppointment find(String roomCode, UUID userId) {
 
-        Room room = getAuthorizedRoom(roomCode, userId);
+        Room room = getAuthorizedRoomForUpdate(roomCode, userId);
 
         return appointmentRepository.findByRoomId(room.getId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -101,7 +105,7 @@ public class RoomAppointmentService {
             Double latitude,
             Double longitude
     ) {
-        Room room = getAuthorizedRoom(roomCode, userId);
+        Room room = getAuthorizedRoomForUpdate(roomCode, userId);
         checkHost(room, userId);
 
         RoomAppointment appointment = getAppointment(room.getId());
@@ -133,7 +137,7 @@ public class RoomAppointmentService {
             String roomCode,
             UUID userId
     ) {
-        Room room = getAuthorizedRoom(roomCode, userId);
+        Room room = getAuthorizedRoomForUpdate(roomCode, userId);
         checkHost(room, userId);
 
         RoomAppointment appointment = getAppointment(room.getId());
@@ -169,27 +173,50 @@ public class RoomAppointmentService {
     }
 
     // 방 정보 및 참여 권한 확인
-    private Room getAuthorizedRoom(
-            String roomCode,
-            UUID userId
-    ) {
-        if (userId == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "사용자 인증이 필요합니다."
-            );
-        }
 
-        if (roomCode == null ||
-                !roomCode.matches("[0-9]{6}")) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "올바른 방 코드를 입력해주세요."
-            );
-        }
+private Room getAuthorizedRoom(
+        String roomCode,
+        UUID userId
+) {
+    return getAuthorizedRoom(roomCode, userId, false);
+}
 
-        Room room;
+private Room getAuthorizedRoomForUpdate(
+        String roomCode,
+        UUID userId
+) {
+    return getAuthorizedRoom(roomCode, userId, true);
+}
 
+private Room getAuthorizedRoom(
+        String roomCode,
+        UUID userId,
+        boolean lock
+) {
+    if (userId == null) {
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "사용자 인증이 필요합니다."
+        );
+    }
+
+    if (roomCode == null ||
+            !roomCode.matches("[0-9]{6}")) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "올바른 방 코드를 입력해주세요."
+        );
+    }
+
+    Room room;
+
+    if (lock) {
+        room = roomRepository.findByRoomCodeForUpdate(roomCode)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "존재하지 않는 방입니다."
+                ));
+    } else {
         try {
             room = roomService.findRoom(roomCode);
         } catch (IllegalArgumentException e) {
@@ -198,17 +225,18 @@ public class RoomAppointmentService {
                     "존재하지 않는 방입니다."
             );
         }
-
-        if (!memberRepository.existsByRoomIdAndUserId(
-                room.getId(), userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "해당 방의 참여자만 이용할 수 있습니다."
-            );
-        }
-
-        return room;
     }
+
+    if (!memberRepository.existsByRoomIdAndUserId(
+            room.getId(), userId)) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "해당 방의 참여자만 이용할 수 있습니다."
+        );
+    }
+
+    return room;
+}
 
     // 방장 권한 확인
     private void checkHost(Room room, UUID userId) {
