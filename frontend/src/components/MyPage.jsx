@@ -13,7 +13,7 @@ import {
 import { uploadProfileImage, saveProfileAvatar, DEFAULT_AVATARS } from "../services/profileImageService";
 import "./MyPage.css";
 
-// 지도 초기 중심(표시용). 기본 주소로 저장되는 값이 아니다.
+// 지도 처음 위치 (저장되는 값 아님)
 const MAP_CENTER = { lat: 37.566826, lng: 126.978656 };
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
@@ -36,7 +36,7 @@ async function fetchAuthenticatedEmail(accessToken) {
   return user.email || "";
 }
 
-// 비공개 버킷의 이미지는 로그인 JWT로 요청해야 한다.
+// 비공개 버킷이라 토큰 붙여서 요청
 async function fetchOwnProfileImage(path, userId, accessToken) {
   if (!path || !userId || !accessToken || !SUPABASE_URL || !SUPABASE_KEY) return null;
   if (!path.startsWith(`${userId}/`)) return null;
@@ -166,7 +166,7 @@ export default function MyPage({ onBack, accessToken }) {
     }
   };
 
-  // 기존 사진 업로드 기능을 유지하면서 기본 아바타도 선택 가능
+  // 사진 업로드 또는 기본 아바타 선택
   const handleSelectAvatar = (emoji) => {
     if (uploadingImage) return;
     setImageError("");
@@ -198,7 +198,7 @@ export default function MyPage({ onBack, accessToken }) {
     }
   };
 
-  // 지도를 클릭했을 때: 좌표를 주소로 바꿔서 기본 주소로 선택
+  // 지도 클릭한 위치를 기본 주소로
   const handlePick = useCallback(async (lat, lng) => {
     setError("");
     setMessage("");
@@ -211,13 +211,13 @@ export default function MyPage({ onBack, accessToken }) {
     setDefaultAddress({ address, lat, lng });
   }, []);
 
-  // 기존 기본 주소와 DB 회원정보 불러오기
+  // 기본 주소, 회원정보 불러오기
   useEffect(() => {
     let cancelled = false;
 
     async function loadProfile() {
       try {
-        // 기존 기본 주소 설정 기능 유지
+        // 기본 주소
         const localProfile = await getMyProfile();
 
         if (cancelled) return;
@@ -226,7 +226,7 @@ export default function MyPage({ onBack, accessToken }) {
         setDefaultAddress(localProfile.defaultAddress);
         setEmail(localProfile?.email || "");
 
-        // 이메일은 로컬 프로필이 아니라 로그인한 Supabase Auth 계정에서 조회
+        // 이메일은 Supabase Auth에서 가져옴
         try {
           const accountEmail = await fetchAuthenticatedEmail(accessToken);
           if (!cancelled && accountEmail) {
@@ -237,7 +237,7 @@ export default function MyPage({ onBack, accessToken }) {
           if (!cancelled) setEmailError(authErr.message || "이메일을 불러오지 못했습니다.");
         }
 
-        // 실제 DB에서 이름과 닉네임 조회
+        // 이름, 닉네임 조회
         const serverProfile = await getMyServerProfile(accessToken);
 
         if (cancelled) return;
@@ -279,7 +279,7 @@ export default function MyPage({ onBack, accessToken }) {
     };
   }, [accessToken, changeImageUrl]);
 
-  // 지도 초기화 (프로필을 불러온 뒤 한 번만)
+  // 지도 초기화 (프로필 불러온 뒤 한 번)
   useEffect(() => {
     if (!profile || mapRef.current) return;
     let cancelled = false;
@@ -366,14 +366,14 @@ export default function MyPage({ onBack, accessToken }) {
     setSaving(true);
 
     try {
-      // 1. 이름과 닉네임을 실제 Supabase DB에 저장
+      // 이름, 닉네임 저장
       const serverProfile = await updateMyServerProfile(
           accessToken,
           name.trim(),
           nickname.trim()
       );
 
-      // 2. 기존 기본 주소 설정 기능 유지
+      // 기본 주소 저장
       const saved = await updateMyProfile({
         nickname: serverProfile.nickname,
         defaultAddress,

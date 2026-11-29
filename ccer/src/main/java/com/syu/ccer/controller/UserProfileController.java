@@ -74,7 +74,6 @@ public class UserProfileController {
     }
 
     // 프로필 사진 경로 저장
-    // 프로필 사진 경로 저장
     @PatchMapping("/image")
     public ResponseEntity<UserProfileService.ProfileResponse> updateProfileImage(
             @RequestHeader("Authorization") String authorization,

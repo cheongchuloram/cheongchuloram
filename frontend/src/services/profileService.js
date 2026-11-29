@@ -4,12 +4,11 @@ const STORAGE_KEY = "ccer_mock_profile";
 const DEFAULT_PROFILE = {
   nickname: "",
   email: "test@example.com",
-  profileImageUrl: null, // 2.2.6(프로필 사진)에서 연결
+  profileImageUrl: null, // 프로필 사진 붙일 때 사용
   defaultAddress: null, // { address, lat, lng } 또는 null
 };
 
-// 기본 주소를 항상 { address, lat, lng } 형태로 맞춘다.
-// 가입 시점처럼 문자열만 있는 경우 lat/lng는 null.
+// 기본 주소 형식 맞추기 (문자열만 있으면 lat/lng는 null)
 function normalizeAddress(value) {
   if (!value) return null;
   if (typeof value === "string") return { address: value, lat: null, lng: null };

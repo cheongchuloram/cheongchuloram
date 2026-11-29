@@ -91,3 +91,42 @@
     font-size: 13px;
     color: #333;
 }
+/* 검색 상태 */
+.search-status {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 11px;
+  color: #666;
+}
+.search-status--slow,
+.search-status--error {
+  color: #d64545;
+  font-weight: 700;
+}
+
+/* 위치 안내 토스트 */
+.lm-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: calc(100% - 48px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(34, 34, 34, 0.9);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  z-index: 5;
+  pointer-events: none;
+  animation: lm-toast-in 0.2s ease-out;
+}
+.lm-toast--error {
+  background: rgba(214, 69, 69, 0.95);
+}
+@keyframes lm-toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

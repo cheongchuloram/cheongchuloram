@@ -115,3 +115,34 @@ export async function getAddressFromCoords(lat, lng) {
 	});
   });
 }
+
+// 검색 기준 시간 2초
+export const SEARCH_TIME_LIMIT_MS = 2000;
+// 응답 안 오면 10초 후 실패 처리
+const SEARCH_GIVE_UP_MS = 10000;
+
+// 검색 + 걸린 시간 측정
+export async function searchPlacesWithTiming(keyword) {
+  const startedAt = performance.now();
+  let timer;
+  const giveUp = new Promise((_, reject) => {
+	timer = setTimeout(
+	  () => reject(new Error("장소 검색 응답이 너무 늦습니다. 잠시 후 다시 시도해 주세요.")),
+	  SEARCH_GIVE_UP_MS,
+	);
+  });
+
+  try {
+	const places = await Promise.race([searchPlacesByKeyword(keyword), giveUp]);
+	const elapsedMs = Math.round(performance.now() - startedAt);
+	const withinLimit = elapsedMs <= SEARCH_TIME_LIMIT_MS;
+	if (!withinLimit) {
+	  console.warn(
+		`[search] "${keyword}" ${elapsedMs}ms (2초 초과)`,
+	  );
+	}
+	return { places, elapsedMs, withinLimit };
+  } finally {
+	clearTimeout(timer);
+  }
+}

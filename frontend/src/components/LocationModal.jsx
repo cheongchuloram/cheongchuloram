@@ -1,19 +1,64 @@
 import { useState, useEffect, useRef } from "react";
-import { searchPlacesByKeyword, getAddressFromCoords, loadKakaoMaps } from "../services/kakaoMapService";
+import { searchPlacesWithTiming, getAddressFromCoords, loadKakaoMaps } from "../services/kakaoMapService";
 import "./LocationModal.css";
 import { validateSeoulLocation } from "../utils/seoulRange";
 import { resolveDefaultAddressOrigin } from "../services/originService";
+
+// 검색 디바운스(ms)
+const SEARCH_DEBOUNCE_MS = 300;
+// 현재 위치 대기 시간 (넘으면 기본 주소로 대체)
+const GEO_TIMEOUT_MS = 5000;
+const TOAST_MS = 3000;
+
+// 위치 실패 이유
+const GEO_FAIL_REASONS = {
+  0: "이 브라우저는 위치 기능을 지원하지 않아",
+  1: "위치 권한이 거부되어",
+  2: "현재 위치를 확인할 수 없어",
+  3: "5초 안에 위치를 찾지 못해",
+};
+
+function SearchStatus({ status }) {
+  if (status.state === "searching") {
+    return <p className="search-status">검색 중...</p>;
+  }
+  if (status.state === "error") {
+    return <p className="search-status search-status--error">{status.message}</p>;
+  }
+  if (status.state !== "done") return null;
+
+  const seconds = (status.elapsedMs / 1000).toFixed(2);
+  return (
+    <p className={`search-status${status.withinLimit ? "" : " search-status--slow"}`}>
+      {status.count > 0 ? `검색 결과 ${status.count}건` : "검색 결과가 없습니다"}
+      {/* 응답 시간은 개발 모드에서만 */}
+      {import.meta.env.DEV && ` (${seconds}초${status.withinLimit ? "" : ", 2초 초과"})`}
+    </p>
+  );
+}
 
 export default function LocationModal({ onClose, onConfirm, setPlaces }) {
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(false);
   const [locationData, setLocationData] = useState(null); // { lat, lng, address }
+  const [searchStatus, setSearchStatus] = useState({ state: "idle" });
+  const searchRequestIdRef = useRef(0);
+  const [toast, setToast] = useState(null); // { message, type }
+  const toastTimerRef = useRef(null);
+
+  const showToast = (message, type = "info") => {
+    clearTimeout(toastTimerRef.current);
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), TOAST_MS);
+  };
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   const miniMapRef = useRef(null); // 미니 지도 DOM 참조
   const miniMapInstanceRef = useRef(null);
   const miniMarkerRef = useRef(null);
 
-  // 1. 미니 지도 초기화 (모달이 뜰 때 실행)
+  // 미니 지도 초기화
   useEffect(() => {
     let cancelled = false;
 
@@ -22,7 +67,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
         const kakao = await loadKakaoMaps();
         if (cancelled || !miniMapRef.current) return;
 
-        // 기본 위치 (서울 중심 또는 기본 좌표)
+        // 기본 위치: 서울시청
         const defaultLat = locationData?.lat || 37.566826;
         const defaultLng = locationData?.lng || 126.978656;
 
@@ -48,7 +93,7 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
     };
   }, []);
 
-  // 미니 지도 마커 업데이트 및 중심 이동 함수
+  // 마커 옮기고 지도 중심 이동
   const updateMiniMapMarker = (lat, lng, kakaoInstance, mapInstance) => {
     const kakao = kakaoInstance || window.kakao;
     const map = mapInstance || miniMapInstanceRef.current;
@@ -56,26 +101,50 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
 
     const moveLatLon = new kakao.maps.LatLng(lat, lng);
 
-    // 기존 마커 제거
     if (miniMarkerRef.current) {
       miniMarkerRef.current.setMap(null);
     }
 
-    // 새 마커 생성
     const marker = new kakao.maps.Marker({
       position: moveLatLon,
       map: map,
     });
     miniMarkerRef.current = marker;
 
-    // 지도 중심 이동
     map.setCenter(moveLatLon);
   };
 
-  // 2. "현재 위치로 설정하기" 버튼 클릭 시 실행
+  // 기본 주소를 선택. 성공하면 true
+  const selectDefaultAddress = async (failPrefix) => {
+    const result = await resolveDefaultAddressOrigin();
+    if (!result.ok) {
+      showToast(failPrefix ? `${failPrefix} 기본 주소도 불러오지 못했어요. ${result.message}` : result.message, "error");
+      return false;
+    }
+
+    const { lat, lng, address } = result.origin;
+    // 선택만 하고 저장은 설정 완료 누를 때
+    setLocationData({ lat, lng, address });
+    updateMiniMapMarker(lat, lng);
+    showToast(failPrefix ? `${failPrefix} 기본 주소로 설정했어요: ${address}` : `기본 주소로 설정했어요: ${address}`);
+    return true;
+  };
+
+  // 현재 위치 실패 시 기본 주소로 대체 (FR-011)
+  const fallbackToDefaultAddress = async (code) => {
+    console.warn("현재 위치를 가져오지 못했습니다. code:", code);
+    setLoading(true);
+    try {
+      await selectDefaultAddress(GEO_FAIL_REASONS[code] ?? GEO_FAIL_REASONS[2]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 현재 위치로 설정
   const handleCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert("이 브라우저는 위치 정보를 지원하지 않습니다. 장소를 검색하거나 지도에서 직접 지정해 주세요.");
+      fallbackToDefaultAddress(0);
       return;
     }
 
@@ -86,11 +155,11 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
           const lng = position.coords.longitude;
 
           try {
-            // 서울 범위 검증 (주소는 아래에서 조회하므로 좌표만 먼저 확인)
+            // 서울 범위 먼저 체크
             const check = await validateSeoulLocation({ lat, lng });
             if (!check.ok) {
-              alert(check.message);
-              return; // 서울 밖이면 선택하지 않는다
+              showToast(check.message, "error");
+              return;
             }
 
             let address;
@@ -100,79 +169,75 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
               address = "현재 위치";
             }
 
-            // 출발지로 바로 저장하지 않고 선택만 한다 (저장은 "설정 완료" 시 MapScreen에서)
+            // 선택만 하고 저장은 설정 완료 누를 때
             setLocationData({ lat, lng, address });
             updateMiniMapMarker(lat, lng);
-
-            if (address !== "현재 위치") {
-              alert(`현재 위치가 선택되었습니다: ${address}`);
-            }
+            showToast(address !== "현재 위치" ? `현재 위치로 설정했어요: ${address}` : "현재 위치로 설정했어요");
           } finally {
             setLoading(false);
           }
         },
         (error) => {
           setLoading(false);
-          console.warn("위치 정보를 가져오지 못했습니다.", error);
-
-          // 대체 좌표(서울시청)를 출발지로 저장하지 않는다. 안내만 하고 직접 지정을 유도한다.
-          const messages = {
-            1: "위치 권한이 거부되었습니다. 브라우저 설정에서 허용하거나, 아래에서 장소를 검색해 직접 지정해 주세요.",
-            2: "현재 위치를 확인할 수 없습니다. GPS·네트워크를 확인하거나 장소를 검색해 지정해 주세요.",
-            3: "위치 확인 시간이 초과되었습니다. 다시 시도하거나 장소를 검색해 지정해 주세요.",
-          };
-          alert(messages[error.code] ?? messages[2]);
+          fallbackToDefaultAddress(error.code);
         },
-        { timeout: 10000, enableHighAccuracy: true }
+        { timeout: GEO_TIMEOUT_MS, enableHighAccuracy: true }
     );
   };
 
-  // "기본 주소로 설정하기" 버튼 클릭 시 실행
+  // 기본 주소로 설정
   const handleDefaultAddress = async () => {
     setLoading(true);
     try {
-      const result = await resolveDefaultAddressOrigin();
-      if (!result.ok) {
-        alert(result.message);
-        return; // 출발지를 선택하지 않는다
-      }
-
-      const { lat, lng, address } = result.origin;
-      // 현재 위치와 같은 방식: 선택만 하고, 저장은 "설정 완료" 시점에 MapScreen이 서울 검증 후 처리
-      setLocationData({ lat, lng, address });
-      updateMiniMapMarker(lat, lng);
+      await selectDefaultAddress();
     } finally {
       setLoading(false);
     }
   };
 
-  // 3. 검색창 입력 및 엔터/검색 연동
-  const handleSearchChange = async (e) => {
-    const value = e.target.value;
-    setKeyword(value);
-
-    if (!value.trim()) return;
-
-    try {
-      const results = await searchPlacesByKeyword(value);
-      if (setPlaces) setPlaces(results);
-
-      // 검색 결과 첫 번째 항목이 있다면 미니 지도도 거기로 이동
-      if (results && results.length > 0) {
-        const first = results[0];
-        const newLoc = { lat: first.lat, lng: first.lng, address: first.address };
-        setLocationData(newLoc);
-        updateMiniMapMarker(first.lat, first.lng);
-      }
-    } catch (err) {
-      console.error("검색 오류:", err);
+  // 장소 검색 (입력 멈추면 검색, 이전 요청 결과는 무시)
+  useEffect(() => {
+    const value = keyword.trim();
+    if (!value) {
+      setSearchStatus({ state: "idle" });
+      return undefined;
     }
+
+    const requestId = ++searchRequestIdRef.current;
+    const timer = setTimeout(async () => {
+      setSearchStatus({ state: "searching" });
+      try {
+        const { places: results, elapsedMs, withinLimit } = await searchPlacesWithTiming(value);
+        if (requestId !== searchRequestIdRef.current) return; // 이전 요청이면 무시
+
+        if (setPlaces) setPlaces(results);
+        setSearchStatus({ state: "done", count: results.length, elapsedMs, withinLimit });
+
+        // 첫 번째 결과로 미니 지도 이동
+        if (results.length > 0) {
+          const first = results[0];
+          const newLoc = { lat: first.lat, lng: first.lng, address: first.address };
+          setLocationData(newLoc);
+          updateMiniMapMarker(first.lat, first.lng);
+        }
+      } catch (err) {
+        if (requestId !== searchRequestIdRef.current) return;
+        console.error("검색 오류:", err);
+        setSearchStatus({ state: "error", message: err.message || "장소 검색에 실패했습니다." });
+      }
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [keyword]);
+
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
   };
 
-  // 4. 설정 완료 버튼 누를 때
+  // 설정 완료
   const handleConfirmClick = () => {
     if (!locationData) {
-      alert("위치를 먼저 선택해 주세요. 현재 위치를 쓰거나 장소를 검색해 지정할 수 있어요.");
+      showToast("위치를 먼저 선택해 주세요. 현재 위치를 쓰거나 장소를 검색해 지정할 수 있어요.", "error");
       return;
     }
     if (onConfirm) onConfirm(locationData);
@@ -221,11 +286,17 @@ export default function LocationModal({ onClose, onConfirm, setPlaces }) {
                 placeholder="내 위치 찾기 (장소 검색)..."
             />
           </div>
+          <SearchStatus status={searchStatus} />
 
-          {/* 미니 지도 영역 (ref를 연결하여 카카오맵이 렌더링되도록 수정) */}
+          {/* 미니 지도 */}
           <div ref={miniMapRef} className="mini-map" style={{ overflow: 'hidden', position: 'relative' }}>
-            {/* 기존에 있던 고정 SVG 핀 대신 실제 카카오 지도 마커가 표시됩니다 */}
           </div>
+
+          {toast && (
+              <div className={`lm-toast lm-toast--${toast.type}`} role="status">
+                {toast.message}
+              </div>
+          )}
 
           <button className="btn-confirm" onClick={handleConfirmClick}>
             이 위치로 설정 완료하기
