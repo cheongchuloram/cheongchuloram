@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,5 +40,15 @@ public class TransitMeetingController {
 					: HttpStatus.BAD_GATEWAY;
 			return ResponseEntity.status(status).body(Map.of("message", exception.getMessage()));
 		}
+	}
+
+	// 참가자 수 등 요청 값 검증 실패 시 이유를 message로 보냄
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException exception) {
+		String message = exception.getBindingResult().getFieldErrors().stream()
+				.map(FieldError::getDefaultMessage)
+				.findFirst()
+				.orElse("요청 값이 올바르지 않습니다.");
+		return ResponseEntity.badRequest().body(Map.of("message", message));
 	}
 }
