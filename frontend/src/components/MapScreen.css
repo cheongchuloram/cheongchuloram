@@ -356,3 +356,326 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* ===== 주변 장소 추천 패널 (오른쪽 가운데) ===== */
+.place-recommendation-panel {
+  position: absolute;
+  top: 124px;
+  right: 20px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 124px - 150px);
+  padding: 18px 16px 14px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: #333333;
+}
+
+.place-panel-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #333333;
+}
+
+.place-category-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.map-screen .place-category-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f8f9fc;
+  color: #333333;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.place-category-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.map-screen .place-category-button:hover:not(:disabled) {
+  background: #edf2ff;
+  border-color: #93c5fd;
+}
+
+.map-screen .place-category-button.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.map-screen .place-category-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.place-panel-guide {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #777777;
+}
+
+.place-result-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eeeeee;
+}
+
+.place-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.place-result-header span {
+  font-size: 11px;
+  color: #777777;
+}
+
+.place-panel-loading {
+  margin: 6px 0;
+  font-size: 12px;
+  color: #2563eb;
+}
+
+.place-panel-error {
+  margin: 6px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #dc2626;
+}
+
+.recommended-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.map-screen .recommended-place-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #333333;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.map-screen .recommended-place-item:hover {
+  background: #f8fafc;
+  border-color: #93c5fd;
+}
+
+.map-screen .recommended-place-item.selected {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.place-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f1f4ff;
+  font-size: 18px;
+}
+
+.place-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.place-item-info strong {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-item-address {
+  overflow: hidden;
+  font-size: 11px;
+  color: #777777;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-item-meta {
+  font-size: 11px;
+  color: #2563eb;
+}
+
+.place-item-arrow {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: #aaaaaa;
+}
+
+/* ===== 선택한 장소 상세 카드 (아래 가운데) ===== */
+.place-detail-card {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  color: #333333;
+}
+
+.place-detail-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #f1f4ff;
+  font-size: 24px;
+}
+
+.place-detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.place-detail-info strong {
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-detail-info span {
+  overflow: hidden;
+  font-size: 12px;
+  color: #777777;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-detail-info .place-detail-meta {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.place-detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.map-screen .place-detail-btn {
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-screen .place-detail-btn.outline {
+  border: 1px solid #93c5fd;
+  background: #ffffff;
+  color: #2563eb;
+}
+
+.map-screen .place-detail-btn.outline:hover {
+  background: #eff6ff;
+}
+
+.map-screen .place-detail-btn.primary {
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.map-screen .place-detail-btn.primary:hover {
+  background: #1d4ed8;
+}
+
+/* ===== 지도 위 말풍선 (MapView) ===== */
+.map-screen .map-place-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 160px;
+  padding: 5px 10px;
+  border: 1px solid #d9dce5;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #333333;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.map-place-pill span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-screen .map-place-pill.selected {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.map-center-label {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #1e3a8a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}

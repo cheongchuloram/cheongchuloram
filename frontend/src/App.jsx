@@ -13,6 +13,8 @@ import ResetPassword from "./components/ResetPassword";
 const TEST_SCREEN = "login";
 
 const SESSION_KEY = "ojakgyo_session";
+// 새로고침해도 보던 방으로 돌아오도록 저장 (탭을 닫으면 사라짐)
+const ROOM_KEY = "ojakgyo_room";
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 // 새로고침할 때 저장된 로그인 정보 복원
@@ -40,6 +42,16 @@ function readStoredSession() {
     }
 }
 
+function readStoredRoom() {
+    try {
+        const room = JSON.parse(sessionStorage.getItem(ROOM_KEY));
+        return room?.roomId ? room : null;
+    } catch {
+        sessionStorage.removeItem(ROOM_KEY);
+        return null;
+    }
+}
+
 export default function App() {
     const [session, setSession] = useState(readStoredSession);
 
@@ -50,10 +62,13 @@ export default function App() {
             return "resetPassword";
         }
 
-        return readStoredSession() ? "home" : TEST_SCREEN;
+        if (!readStoredSession()) return TEST_SCREEN;
+        return readStoredRoom() ? "map" : "home";
     });
 
-    const [roomInfo, setRoomInfo] = useState(null);
+    const [roomInfo, setRoomInfo] = useState(() =>
+        readStoredSession() ? readStoredRoom() : null
+    );
     const [recentRooms, setRecentRooms] = useState([]);
     const [recentRoomsLoading, setRecentRoomsLoading] = useState(false);
     const [recentRoomsError, setRecentRoomsError] = useState("");
@@ -97,11 +112,13 @@ export default function App() {
     };
     // 방 생성 또는 참여 성공
     const handleRoomEnter = (room) => {
+        sessionStorage.setItem(ROOM_KEY, JSON.stringify(room));
         setRoomInfo(room);
         setScreen("map");
     };
     // 방 참여 상태를 유지한 채 홈으로 이동
     const handleGoHome = () => {
+        sessionStorage.removeItem(ROOM_KEY);
         setRoomInfo(null);
         setScreen("home");
     };
@@ -109,6 +126,7 @@ export default function App() {
     // 로그아웃
     const handleLogout = () => {
         sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(ROOM_KEY);
 
         setSession(null);
         setRoomInfo(null);

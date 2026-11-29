@@ -7,118 +7,51 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
-// 방별 접속자 관리 (메모리 저장이라 서버 재시작하면 초기화됨)
+// 방별 WebSocket 접속자 관리 (메모리 저장이라 서버 재시작하면 초기화됨)
 @Service
 public class RoomPresenceService {
 
-    private static final String[] COLORS = {
-            "#f4a6a6", "#f6c9a0", "#f7e27a", "#b5e08a", "#7fdce3", "#c4b5fd"
-    };
+    // roomId별 (userId -> 열린 연결 수), 입장 순서 유지
+    private final Map<Long, Map<UUID, Integer>> rooms = new HashMap<>();
 
-    // 서울 범위 (프론트 seoulRange.js랑 같은 값)
-    private static final double MIN_LAT = 37.413;
-    private static final double MAX_LAT = 37.715;
-    private static final double MIN_LNG = 126.734;
-    private static final double MAX_LNG = 127.19;
-
-    private static class Member {
-        final String userId;
-        String nickname;
-        final String color;
-        Double lat;
-        Double lng;
-        String address;
-        boolean host;
-        int connections;
-
-        Member(String userId, String nickname, String color, boolean host) {
-            this.userId = userId;
-            this.nickname = nickname;
-            this.color = color;
-            this.host = host;
-        }
+    public synchronized void connect(Long roomId, UUID userId) {
+        rooms.computeIfAbsent(roomId, k -> new LinkedHashMap<>())
+                .merge(userId, 1, Integer::sum);
     }
 
-    // roomId별 참여자 (입장 순서 유지)
-    private final Map<String, Map<String, Member>> rooms = new HashMap<>();
+    // 연결 하나가 끊김. 이 사용자의 연결이 모두 끊겼으면 true
+    public synchronized boolean disconnect(Long roomId, UUID userId) {
+        Map<UUID, Integer> users = rooms.get(roomId);
+        if (users == null || !users.containsKey(userId)) {
+            return false;
+        }
 
-    public synchronized void join(String roomId, String userId, String nickname) {
-        Map<String, Member> members = rooms.computeIfAbsent(roomId, k -> new LinkedHashMap<>());
-        Member member = members.get(userId);
-        if (member == null) {
-            member = new Member(userId, nickname, COLORS[members.size() % COLORS.length], members.isEmpty());
-            members.put(userId, member);
-        } else {
-            member.nickname = nickname;
+        int remaining = users.get(userId) - 1;
+        if (remaining > 0) {
+            users.put(userId, remaining); // 다른 탭 연결이 남아 있음
+            return false;
         }
-        member.connections++;
-    }
 
-    // 연결 끊길 때 호출, 남은 연결 없으면 제거
-    public synchronized void leave(String roomId, String userId) {
-        Map<String, Member> members = rooms.get(roomId);
-        if (members == null) {
-            return;
-        }
-        Member member = members.get(userId);
-        if (member == null) {
-            return;
-        }
-        member.connections--;
-        if (member.connections > 0) {
-            return; // 다른 탭 연결이 남아 있음
-        }
-        members.remove(userId);
-        if (members.isEmpty()) {
+        users.remove(userId);
+        if (users.isEmpty()) {
             rooms.remove(roomId);
-            return;
         }
-        if (member.host) {
-            members.values().iterator().next().host = true; // 먼저 들어온 사람이 방장
-        }
-    }
-
-    public synchronized boolean updateOrigin(String roomId, String userId, Double lat, Double lng, String address) {
-        if (!isValidSeoul(lat, lng)) {
-            return false;
-        }
-        Map<String, Member> members = rooms.get(roomId);
-        Member member = members == null ? null : members.get(userId);
-        if (member == null) {
-            return false;
-        }
-        member.lat = lat;
-        member.lng = lng;
-        member.address = (address != null && address.length() > 100) ? address.substring(0, 100) : address;
         return true;
     }
 
-    public synchronized List<Map<String, Object>> snapshot(String roomId) {
-        List<Map<String, Object>> result = new ArrayList<>();
-        Map<String, Member> members = rooms.get(roomId);
-        if (members == null) {
-            return result;
-        }
-        for (Member m : members.values()) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("userId", m.userId);
-            item.put("nickname", m.nickname);
-            item.put("color", m.color);
-            item.put("address", m.address);
-            item.put("lat", m.lat);
-            item.put("lng", m.lng);
-            item.put("isHost", m.host);
-            item.put("hasOrigin", m.lat != null && m.lng != null);
-            result.add(item);
-        }
-        return result;
+    public synchronized boolean isOnline(Long roomId, UUID userId) {
+        Map<UUID, Integer> users = rooms.get(roomId);
+        return users != null && users.containsKey(userId);
     }
 
-    private boolean isValidSeoul(Double lat, Double lng) {
-        return lat != null && lng != null
-                && Double.isFinite(lat) && Double.isFinite(lng)
-                && lat >= MIN_LAT && lat <= MAX_LAT
-                && lng >= MIN_LNG && lng <= MAX_LNG;
+    public synchronized List<String> onlineUserIds(Long roomId) {
+        Map<UUID, Integer> users = rooms.get(roomId);
+        List<String> result = new ArrayList<>();
+        if (users != null) {
+            users.keySet().forEach(id -> result.add(id.toString()));
+        }
+        return result;
     }
 }

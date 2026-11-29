@@ -11,7 +11,7 @@
     "check:ws": "node scripts/ws-concurrency-check.mjs"
   },
   "dependencies": {
-    "lucide-react": "^1.79.0",
+    "lucide-react": "^1.80.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

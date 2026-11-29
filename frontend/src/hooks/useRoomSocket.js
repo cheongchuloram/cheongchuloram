@@ -1,67 +1,129 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
-const WS_BASE = import.meta.env.VITE_WS_URL ?? "ws://localhost:8080";
-const HEARTBEAT_MS = 25000;
+const HEARTBEAT_MS = 10000;
 const MAX_BACKOFF_MS = 10000;
 
-// 방 참여자 실시간 동기화 (WebSocket)
-// status: connecting / open / closed
-export default function useRoomSocket({ roomId, userId, nickname, enabled = true }) {
-  const [members, setMembers] = useState([]);
+const NO_RETRY_CODES = new Set([4401, 4403]);
+
+function getWsBase() {
+  const wsUrl = (import.meta.env.VITE_WS_URL || "").replace(/\/$/, "");
+
+  if (wsUrl) {
+    return wsUrl;
+  }
+
+  const apiUrl = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+  if (apiUrl) {
+    return apiUrl.replace(/^http/, "ws");
+  }
+
+  const protocol =
+      window.location.protocol === "https:" ? "wss" : "ws";
+
+  return `${protocol}://${window.location.host}`;
+}
+
+// 방 참여자 실시간 동기화 (FR-010)
+export default function useRoomSocket({
+                                        roomId,
+                                        accessToken,
+                                        enabled = true,
+                                        onMembersChanged,
+                                      }) {
   const [status, setStatus] = useState("connecting");
-  const [error, setError] = useState("");
+  const [onlineUserIds, setOnlineUserIds] = useState([]);
 
   const socketRef = useRef(null);
-  const leftRef = useRef(false);
+  const closingRef = useRef(false);
+
+  const onChangedRef = useRef(onMembersChanged);
+  onChangedRef.current = onMembersChanged;
 
   useEffect(() => {
-    if (!enabled || !roomId || !userId) return undefined;
+    if (!enabled || !roomId || !accessToken) {
+      return undefined;
+    }
 
-    let disposed = false; // StrictMode에서 두 번 연결되는 거 방지
+    let disposed = false;
     let retry = 0;
     let retryTimer = null;
     let heartbeat = null;
-    leftRef.current = false;
+
+    closingRef.current = false;
 
     const connect = () => {
-      const url =
-        `${WS_BASE}/ws/rooms?roomId=${encodeURIComponent(roomId)}` +
-        `&userId=${encodeURIComponent(userId)}` +
-        `&nickname=${encodeURIComponent(nickname || "참여자")}`;
+      const ws = new WebSocket(
+          `${getWsBase()}/ws/rooms?roomId=${encodeURIComponent(roomId)}`
+      );
 
-      const ws = new WebSocket(url);
       socketRef.current = ws;
 
       ws.onopen = () => {
-        retry = 0;
-        setStatus("open");
-        setError("");
-        heartbeat = setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "PING" }));
-          }
-        }, HEARTBEAT_MS);
+        // URL 대신 첫 메시지로 JWT 전달
+        ws.send(
+            JSON.stringify({
+              type: "AUTH",
+              token: accessToken,
+            })
+        );
       };
 
       ws.onmessage = (event) => {
+        let msg;
+
         try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === "SNAPSHOT") {
-            setMembers(msg.members ?? []);
-          } else if (msg.type === "ERROR") {
-            setError(msg.message ?? "오류가 발생했습니다.");
-          }
+          msg = JSON.parse(event.data);
         } catch {
-          // 알 수 없는 메시지는 무시
+          return;
+        }
+
+        if (msg.type === "READY") {
+          retry = 0;
+          setStatus("open");
+
+          clearInterval(heartbeat);
+
+          heartbeat = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "PING" }));
+            }
+          }, HEARTBEAT_MS);
+        } else if (msg.type === "MEMBERS_CHANGED") {
+          setOnlineUserIds(
+              Array.isArray(msg.online) ? msg.online : []
+          );
+
+          onChangedRef.current?.();
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         clearInterval(heartbeat);
-        if (disposed || leftRef.current) return;
+
+        if (
+            disposed ||
+            closingRef.current ||
+            NO_RETRY_CODES.has(event.code)
+        ) {
+          setStatus("closed");
+          return;
+        }
+
         setStatus("connecting");
-        const delay = Math.min(1000 * 2 ** retry, MAX_BACKOFF_MS);
+
+        const delay = Math.min(
+            1000 * 2 ** retry,
+            MAX_BACKOFF_MS
+        );
+
         retry += 1;
+
         retryTimer = setTimeout(connect, delay);
       };
     };
@@ -70,32 +132,57 @@ export default function useRoomSocket({ roomId, userId, nickname, enabled = true
 
     return () => {
       disposed = true;
+
       clearTimeout(retryTimer);
       clearInterval(heartbeat);
+
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [enabled, roomId, userId, nickname]);
+  }, [enabled, roomId, accessToken]);
 
-  // 내 출발지 전송 (연결 안 돼 있으면 false)
-  const sendOrigin = useCallback(({ lat, lng, address }) => {
-    const ws = socketRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    ws.send(JSON.stringify({ type: "ORIGIN_UPDATE", lat, lng, address }));
-    return true;
-  }, []);
+  const sendAndClose = useCallback((type) => {
+    closingRef.current = true;
 
-  // 방 나가기 (재연결 안 함)
-  const leave = useCallback(() => {
-    leftRef.current = true;
     const ws = socketRef.current;
+
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "LEAVE" }));
+      ws.send(JSON.stringify({ type }));
+    } else {
+      ws?.close();
     }
-    ws?.close();
+
     setStatus("closed");
-    setMembers([]);
   }, []);
 
-  return { members, status, error, sendOrigin, leave };
+  // 출발지 등 회원정보 변경 알림
+  const notifyChanged = useCallback(() => {
+    const ws = socketRef.current;
+
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(
+          JSON.stringify({
+            type: "REFRESH",
+          })
+      );
+    }
+  }, []);
+
+  // 서버에서 방 나가기 처리가 끝났을 때 사용
+  const leave = useCallback(() => {
+    sendAndClose("LEAVE");
+  }, [sendAndClose]);
+
+  // 홈 이동: DB 방 참여 상태 유지
+  const away = useCallback(() => {
+    sendAndClose("AWAY");
+  }, [sendAndClose]);
+
+  return {
+    status,
+    onlineUserIds,
+    notifyChanged,
+    leave,
+    away,
+  };
 }
