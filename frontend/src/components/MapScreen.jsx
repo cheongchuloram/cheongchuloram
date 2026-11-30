@@ -1084,6 +1084,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                 onChangeLocation={handleChangeLocation}
                 onCalculate={handleCalculate}
                 onSelectMeetingPoint={handleSelectMeetingPoint}
+                selectedMeetingPoint={selectedMeetingPoint}
             />
 
             {/* 카테고리 + 주변 장소 추천 패널 */}

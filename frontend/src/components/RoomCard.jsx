@@ -48,6 +48,7 @@ export default function RoomCard({
                                      onChangeLocation,
                                      onCalculate,
                                      onSelectMeetingPoint,
+                                     selectedMeetingPoint = null,
                                  }) {
     return (
         <div className="rc-card">
@@ -180,9 +181,8 @@ export default function RoomCard({
                             <li key={point.stationName}>
                                 <button
                                     className="rc-recommendation"
-                                    onClick={() =>
-                                        onSelectMeetingPoint?.(point)
-                                    }
+                                    aria-pressed={selectedMeetingPoint === point}
+                                    onClick={() => onSelectMeetingPoint?.(point)}
                                     type="button"
                                 >
                   <span className="rc-recommendation-heading">
