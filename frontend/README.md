@@ -41,3 +41,21 @@ Each participant must register an origin using the location button before calcul
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
 
+## E2E 테스트
+
+Playwright를 사용하여 회원의 방 참여, 출발지 설정, 중간 장소 추천 기능을 검증합니다.
+
+### 테스트 환경 설치
+
+npm install
+npx playwright install chromium
+
+### Mock 테스트 실행
+
+npm run test:e2e:mock
+
+### Live 테스트 실행
+
+npm run test:e2e:live
+
+Live 테스트는 실제 백엔드 및 테스트 계정 등의 환경 구성이 필요합니다.
