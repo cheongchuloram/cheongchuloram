@@ -63,6 +63,31 @@
   overflow: hidden;
 }
 
+/* 약속 수정 창이 열리면 전체 패널을 화면 높이 내에서 스크롤 */
+.appointment-panel--expanded {
+  max-height: calc(100vh - 30px);
+  max-height: calc(100dvh - 30px);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.appointment-panel--expanded .appointment-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.appointment-panel--expanded .appointment-panel-content {
+  max-height: none;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
 /* 패널 상단 */
 .appointment-panel-header {
   display: flex;
