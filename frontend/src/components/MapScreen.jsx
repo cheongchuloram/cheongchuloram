@@ -44,6 +44,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
     const [isAppointmentOpen, setIsAppointmentOpen] = useState(false);
     const [appointmentError, setAppointmentError] = useState("");
     const [isSavingAppointment, setIsSavingAppointment] = useState(false);
+    const [isAppointmentLoaded, setIsAppointmentLoaded] = useState(false);
     const [isLeavingRoom, setIsLeavingRoom] = useState(false);
 
     // 1. 기존 약속 조회
@@ -55,25 +56,31 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
         async function loadAppointment() {
             try {
                 const data = await getAppointment(roomCode, accessToken);
-
                 if (!cancelled) {
                     setAppointment(
                         data?.hasAppointment && data.status === "SCHEDULED"
                             ? data
                             : null
                     );
+                    setAppointmentError("");
+                    setIsAppointmentLoaded(true);
                 }
             } catch (error) {
                 if (!cancelled) {
                     setAppointmentError(error.message);
+                    setIsAppointmentLoaded(false);
                 }
             }
         }
 
+        setIsAppointmentLoaded(false);
         loadAppointment();
+        // 방장이 저장한 장소와 시간을 다른 참여자 화면에도 반영
+        const timer = setInterval(loadAppointment, 15000);
 
         return () => {
             cancelled = true;
+            clearInterval(timer);
         };
     }, [roomCode, accessToken]);
 
@@ -123,25 +130,70 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
           }).format(new Date(appointmentTime))
         : "";
 
+    // 최종 약속 장소는 DB에 저장한다. 이전 약속을 시간만 수정하는 경우
+    // 이미 저장된 장소를 잃어버리지 않도록 기존 값을 유지한다.
+    const getAppointmentPlace = () => {
+        if (selectedRecommendedPlace) {
+            const station = selectedMeetingPoint?.stationName;
+            const cafeName = selectedRecommendedPlace.placeName;
+            return {
+                placeName: station ? `${station} · ${cafeName}` : cafeName,
+                address: selectedRecommendedPlace.roadAddress || selectedRecommendedPlace.address || null,
+                latitude: Number(selectedRecommendedPlace.lat),
+                longitude: Number(selectedRecommendedPlace.lng),
+            };
+        }
+        if (selectedMeetingPoint) {
+            return {
+                placeName: selectedMeetingPoint.stationName,
+                address: selectedMeetingPoint.address || null,
+                latitude: Number(selectedMeetingPoint.lat ?? selectedMeetingPoint.latitude),
+                longitude: Number(selectedMeetingPoint.lng ?? selectedMeetingPoint.longitude),
+            };
+        }
+        return {
+            placeName: appointment?.placeName || null,
+            address: appointment?.address || null,
+            latitude: appointment?.latitude ?? null,
+            longitude: appointment?.longitude ?? null,
+        };
+    };
+
     const handleSaveAppointment = async (appointmentAt) => {
-        if (!roomCode || !accessToken || isSavingAppointment) return;
+        if (!roomCode || !accessToken || isSavingAppointment || !isAppointmentLoaded) return;
 
         setIsSavingAppointment(true);
         setAppointmentError("");
 
         try {
+            const place = getAppointmentPlace();
             const result = appointment
-                ? await updateAppointment(roomCode, accessToken, appointmentAt)
-                : await createAppointment(roomCode, accessToken, appointmentAt);
+                ? await updateAppointment(roomCode, accessToken, appointmentAt, place)
+                : await createAppointment(roomCode, accessToken, appointmentAt, place);
 
-            setAppointment({
-                hasAppointment: true,
-                appointmentAt: result.appointmentAt,
-                status: result.status,
-            });
-
+            setAppointment(result);
             setIsAppointmentOpen(false);
-            alert("약속 일시가 저장되었습니다.");
+            alert("약속 일시와 장소가 저장되었습니다.");
+        } catch (error) {
+            setAppointmentError(error.message);
+        } finally {
+            setIsSavingAppointment(false);
+        }
+    };
+
+    // 이미 일시를 설정한 후 카페를 고른 경우, 시간은 유지하고 장소만 저장
+    const handleSaveAppointmentPlace = async () => {
+        if (!appointment?.appointmentAt || !selectedRecommendedPlace ||
+                !isAppointmentLoaded || isSavingAppointment) return;
+
+        setIsSavingAppointment(true);
+        setAppointmentError("");
+        try {
+            const result = await updateAppointment(
+                roomCode, accessToken, appointment.appointmentAt, getAppointmentPlace()
+            );
+            setAppointment(result);
+            alert("선택한 약속 장소가 참여자에게 공유되었습니다.");
         } catch (error) {
             setAppointmentError(error.message);
         } finally {
@@ -929,18 +981,27 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                             📍 선택한 약속 장소
                         </span>
 
-                        {selectedMeetingPoint ? (
+                        {appointment?.placeName ? (
+                            <>
+                                <strong className="appointment-place-name">
+                                    {appointment.placeName}
+                                </strong>
+                                {appointment.address && (
+                                    <span className="appointment-place-info">
+                                        {appointment.address}
+                                    </span>
+                                )}
+                            </>
+                        ) : selectedMeetingPoint ? (
                             <>
                                 <strong className="appointment-place-name">
                                     {selectedMeetingPoint.stationName}
+                                    {selectedRecommendedPlace ? ` · ${selectedRecommendedPlace.placeName}` : ""}
                                 </strong>
-
                                 <span className="appointment-place-info">
-                                    평균 이동 시간{" "}
-                                    {selectedMeetingPoint.averageMinutes}분
-                                    {" · "}
-                                    이동 시간 편차{" "}
-                                    {selectedMeetingPoint.timeSpreadMinutes}분
+                                    {selectedRecommendedPlace
+                                        ? "아직 저장되지 않은 장소입니다."
+                                        : `평균 이동 시간 ${selectedMeetingPoint.averageMinutes}분 · 이동 시간 편차 ${selectedMeetingPoint.timeSpreadMinutes}분`}
                                 </span>
                             </>
                         ) : (
@@ -948,6 +1009,18 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                                 왼쪽 추천 결과에서 장소를 선택해 주세요.
                             </span>
                         )}
+                        {appointment?.appointmentAt && selectedRecommendedPlace &&
+                            members.some((member) => member.me && member.host) && (
+                                <button
+                                    type="button"
+                                    className="appointment-edit-button"
+                                    onClick={handleSaveAppointmentPlace}
+                                    disabled={isSavingAppointment || !isAppointmentLoaded}
+                                    style={{ marginTop: "10px" }}
+                                >
+                                    📍 선택한 장소를 약속 장소로 저장
+                                </button>
+                            )}
                     </div>
 
                     {/* 저장된 약속 날짜 및 카운트다운 */}
@@ -1045,6 +1118,11 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
                             <AppointmentDateTimePicker
                                 onConfirm={handleSaveAppointment}
                             />
+                            {!isAppointmentLoaded && (
+                                <p className="appointment-panel-error" role="status">
+                                    약속 정보를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.
+                                </p>
+                            )}
 
                             {isSavingAppointment && (
                                 <p className="appointment-panel-loading">
