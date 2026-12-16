@@ -81,10 +81,10 @@ public class RoomAppointmentService {
         return appointmentRepository.save(appointment);
     }
 
-    // 2. 약속 조회
+    // 2. 약속 조회: 읽기 전용 트랜잭션에서는 비관적 쓰기 잠금을 사용하지 않음
     public RoomAppointment find(String roomCode, UUID userId) {
 
-        Room room = getAuthorizedRoomForUpdate(roomCode, userId);
+        Room room = getAuthorizedRoom(roomCode, userId);
 
         return appointmentRepository.findByRoomId(room.getId())
                 .orElseThrow(() -> new ResponseStatusException(
