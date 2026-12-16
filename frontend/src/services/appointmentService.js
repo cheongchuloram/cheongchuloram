@@ -1,7 +1,7 @@
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 // 약속 일시를 한국 시간 기준 날짜와 시간으로 변환
-function toAppointmentPayload(appointmentAt) {
+function toAppointmentPayload(appointmentAt, place = null) {
     const date = new Date(appointmentAt);
 
     if (Number.isNaN(date.getTime())) {
@@ -26,10 +26,10 @@ function toAppointmentPayload(appointmentAt) {
     return {
         appointmentDate: `${values.year}-${values.month}-${values.day}`,
         appointmentTime: `${values.hour}:${values.minute}:${values.second}`,
-        placeName: null,
-        address: null,
-        latitude: null,
-        longitude: null,
+        placeName: place?.placeName || null,
+        address: place?.address || null,
+        latitude: place?.latitude ?? null,
+        longitude: place?.longitude ?? null,
     };
 }
 
@@ -61,7 +61,8 @@ async function appointmentRequest(
     roomCode,
     accessToken,
     method,
-    appointmentAt
+    appointmentAt,
+    place
 ) {
     if (!roomCode || !accessToken) {
         throw new Error("방 정보 또는 로그인 정보가 없습니다.");
@@ -69,7 +70,7 @@ async function appointmentRequest(
 
     const payload =
         appointmentAt !== undefined
-            ? toAppointmentPayload(appointmentAt)
+            ? toAppointmentPayload(appointmentAt, place)
             : undefined;
 
     const response = await fetch(
@@ -115,13 +116,15 @@ export function getAppointment(roomCode, accessToken) {
 export function createAppointment(
     roomCode,
     accessToken,
-    appointmentAt
+    appointmentAt,
+    place = null
 ) {
     return appointmentRequest(
         roomCode,
         accessToken,
         "POST",
-        appointmentAt
+        appointmentAt,
+        place
     );
 }
 
@@ -129,13 +132,15 @@ export function createAppointment(
 export function updateAppointment(
     roomCode,
     accessToken,
-    appointmentAt
+    appointmentAt,
+    place = null
 ) {
     return appointmentRequest(
         roomCode,
         accessToken,
         "PUT",
-        appointmentAt
+        appointmentAt,
+        place
     );
 }
 
