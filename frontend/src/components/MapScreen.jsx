@@ -836,9 +836,25 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
         }
     };
 
+    // 저장된 약속 장소가 있으면 일반 참여자의 지도만 해당 위치로 이동.
+    // 날짜만 정해지고 장소는 없는 경우에는 기존 지도 위치를 유지한다.
+    const confirmedAppointmentPlace =
+        !membersLoading &&
+        members.some((member) => member.me && !member.host) &&
+        appointment?.status === "SCHEDULED" &&
+        appointment?.latitude != null &&
+        appointment?.longitude != null
+            ? {
+                latitude: appointment.latitude,
+                longitude: appointment.longitude,
+                placeName: appointment.placeName,
+            }
+            : null;
+
     return (
         <main className="map-screen">
             <MapView
+                confirmedAppointmentPlace={confirmedAppointmentPlace}
                 places={places}
                 currentLocation={currentLocation}
                 selectedPlace={selectedPlace}
