@@ -955,7 +955,7 @@ export default function MapScreen({ roomInfo, accessToken, onGoHome, onLeaveRoom
 
             {/* 약속 일시 설정 드롭다운 */}
             {roomId && accessToken && (
-                <section className="appointment-panel">
+                <section className={isAppointmentOpen ? "appointment-panel appointment-panel--expanded" : "appointment-panel"}>
                     <div className="appointment-panel-header">
                         <div className="appointment-panel-title">
                             <span className="appointment-panel-icon">📅</span>
