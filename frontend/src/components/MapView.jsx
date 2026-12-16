@@ -9,6 +9,7 @@ export default function MapView({
     members = [],
     recommendations = [],
     selectedMeetingPoint,
+    confirmedAppointmentPlace,
     recommendedPlaces = [],
     selectedRecommendedPlace,
     categoryIcon = "📍",
@@ -18,6 +19,8 @@ export default function MapView({
     const mapRef = useRef(null);
     const mapInstanceRef = useRef(null);
     const markerRef = useRef(null);
+    const appointmentMarkerRef = useRef(null);
+    const appointmentOverlayRef = useRef(null);
 
     const recommendationMarkersRef = useRef([]);
     const recommendationInfoWindowsRef = useRef([]);
@@ -130,6 +133,66 @@ export default function MapView({
 
         map.panTo(new kakao.maps.LatLng(lat, lng));
     }, [selectedPlace, mapReady]);
+
+    // 방장이 최종 확정한 장소를 일반 참여자의 지도에 자동 표시.
+    // 저장된 장소 좌표가 바뀌거나 처음 방에 들어왔을 때 이동한다.
+    useEffect(() => {
+        const map = mapInstanceRef.current;
+        const kakao = window.kakao;
+
+        if (appointmentMarkerRef.current) {
+            appointmentMarkerRef.current.setMap(null);
+            appointmentMarkerRef.current = null;
+        }
+        if (appointmentOverlayRef.current) {
+            appointmentOverlayRef.current.setMap(null);
+            appointmentOverlayRef.current = null;
+        }
+
+        if (!mapReady || !map || !kakao?.maps || !confirmedAppointmentPlace) return;
+
+        const lat = Number(confirmedAppointmentPlace.latitude);
+        const lng = Number(confirmedAppointmentPlace.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const position = new kakao.maps.LatLng(lat, lng);
+        map.setLevel(3);
+        map.panTo(position);
+
+        appointmentMarkerRef.current = new kakao.maps.Marker({
+            map,
+            position,
+            title: confirmedAppointmentPlace.placeName || "확정된 약속 장소",
+        });
+
+        const label = document.createElement("div");
+        label.className = "map-center-label";
+        label.textContent = `📍 약속 장소: ${confirmedAppointmentPlace.placeName || "확정된 장소"}`;
+
+        appointmentOverlayRef.current = new kakao.maps.CustomOverlay({
+            map,
+            position,
+            content: label,
+            yAnchor: 1.8,
+            zIndex: 10,
+        });
+
+        return () => {
+            if (appointmentMarkerRef.current) {
+                appointmentMarkerRef.current.setMap(null);
+                appointmentMarkerRef.current = null;
+            }
+            if (appointmentOverlayRef.current) {
+                appointmentOverlayRef.current.setMap(null);
+                appointmentOverlayRef.current = null;
+            }
+        };
+    }, [
+        mapReady,
+        confirmedAppointmentPlace?.latitude,
+        confirmedAppointmentPlace?.longitude,
+        confirmedAppointmentPlace?.placeName,
+    ]);
 
     // 4. 공평한 중간 지점 추천 마커
     useEffect(() => {
