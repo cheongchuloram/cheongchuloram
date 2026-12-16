@@ -3,7 +3,7 @@ const STORAGE_KEY = "ccer_mock_profile";
 
 const DEFAULT_PROFILE = {
   nickname: "",
-  email: "test@example.com",
+  email: "",
   profileImageUrl: null, // 프로필 사진 붙일 때 사용
   defaultAddress: null, // { address, lat, lng } 또는 null
 };

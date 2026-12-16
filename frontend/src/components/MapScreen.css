@@ -1,7 +1,10 @@
 .map-screen {
-  position: relative;
-  width: 100vw;
+  /* #root의 최대 너비(1126px)에 영향받지 않고 지도 화면을 뷰포트에 맞춤 */
+  position: fixed;
+  inset: 0;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
   color: #111;

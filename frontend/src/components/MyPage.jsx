@@ -85,7 +85,7 @@ const IconSearch = () => (
     </svg>
 );
 
-export default function MyPage({ onBack, accessToken }) {
+export default function MyPage({ onBack, accessToken, loginEmail = "" }) {
   const [profile, setProfile] = useState(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -224,17 +224,21 @@ export default function MyPage({ onBack, accessToken }) {
 
         setProfile(localProfile);
         setDefaultAddress(localProfile.defaultAddress);
-        setEmail(localProfile?.email || "");
 
-        // 이메일은 Supabase Auth에서 가져옴
+        // 로그인 성공 시 검증된 세션 이메일을 우선 표시한다.
+        // Supabase Auth 조회가 가능하면 최신 이메일로 갱신한다.
+        // 조회에 실패해도 가짜 기본값(test@example.com)이나 빈 칸으로 덮어쓰지 않는다.
+        setEmail(loginEmail);
+        setEmailError("");
         try {
           const accountEmail = await fetchAuthenticatedEmail(accessToken);
           if (!cancelled && accountEmail) {
             setEmail(accountEmail);
-            setEmailError("");
           }
         } catch (authErr) {
-          if (!cancelled) setEmailError(authErr.message || "이메일을 불러오지 못했습니다.");
+          if (!cancelled && !loginEmail) {
+            setEmailError(authErr.message || "이메일을 불러오지 못했습니다.");
+          }
         }
 
         // 이름, 닉네임 조회
@@ -277,7 +281,7 @@ export default function MyPage({ onBack, accessToken }) {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, changeImageUrl]);
+  }, [accessToken, changeImageUrl, loginEmail]);
 
   // 지도 초기화 (프로필 불러온 뒤 한 번)
   useEffect(() => {
@@ -530,7 +534,7 @@ export default function MyPage({ onBack, accessToken }) {
             <label className="mp-label">이메일</label>
             <div className="mp-field mp-field--readonly">
               <IconMail />
-              <input type="email" value={email} placeholder="로그인 이메일 조회 중" readOnly />
+              <input type="email" value={email} placeholder="로그인 이메일 조회 중" readOnly aria-label="이메일 (수정 불가)" title="이메일은 변경할 수 없습니다." />
             </div>
 
             {emailError && <p className="mp-error" role="alert">{emailError}</p>}

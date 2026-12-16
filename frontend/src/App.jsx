@@ -260,6 +260,7 @@ export default function App() {
             return (
                 <MyPage
                     accessToken={accessToken}
+                    loginEmail={user?.email || ""}
                     onBack={() => setScreen("home")}
                 />
             );

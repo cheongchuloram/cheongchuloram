@@ -79,11 +79,28 @@ export default function Home({
                 throw new Error("방 참여 결과를 확인할 수 없습니다.");
             }
 
+            // 방 참여 응답에는 제목이 없으므로 기존 방 조회 API에서 가져온다.
+            // 제목 조회에 실패해도 참여 자체는 정상적으로 완료한다.
+            let joinedRoomTitle = roomTitle || result.title || null;
+            if (!joinedRoomTitle) {
+                try {
+                    const roomResponse = await fetch(
+                        `${API_URL}/api/rooms/${encodeURIComponent(result.roomCode || code)}`
+                    );
+                    if (roomResponse.ok) {
+                        const roomDetails = await roomResponse.json();
+                        joinedRoomTitle = roomDetails.title || null;
+                    }
+                } catch (lookupError) {
+                    console.warn("방 제목 조회 실패:", lookupError);
+                }
+            }
+
             onEnterRoom?.({
                 roomId: result.roomId,
                 code: result.roomCode,
                 newlyJoined: result.newlyJoined,
-                title: roomTitle || result.title || null,
+                title: joinedRoomTitle,
             });
         } catch (error) {
             showError(error.message || "오류가 발생했습니다.");
